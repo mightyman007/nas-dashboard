@@ -99,14 +99,17 @@ export function updateBadgeTone(update: UpdateInfo): BadgeTone {
 }
 
 export function containerStatusTone(container: ContainerSummary): BadgeTone {
-  if (!container.running || container.state === 'exited' || container.state === 'dead') {
+  if (container.issue?.attention) {
     return 'danger';
   }
-  if (container.health === 'unhealthy') {
-    return 'danger';
+  if (!container.running) {
+    return 'muted';
   }
   if (container.health === 'starting') {
     return 'warn';
+  }
+  if (container.health === 'unhealthy') {
+    return 'danger';
   }
   if (container.health === 'healthy') {
     return 'ok';
@@ -115,7 +118,19 @@ export function containerStatusTone(container: ContainerSummary): BadgeTone {
 }
 
 export function containerStatusLabel(container: ContainerSummary): string {
+  if (container.issue?.attention) {
+    return container.issue.summary;
+  }
   if (!container.running) {
+    if (container.issue?.code === 'created') {
+      return 'created · inactive';
+    }
+    if (container.issue?.code === 'exited_cleanly') {
+      return 'exited cleanly';
+    }
+    if (container.issue?.code === 'paused') {
+      return 'paused';
+    }
     return container.state;
   }
   if (container.health) {

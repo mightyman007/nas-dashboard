@@ -23,6 +23,16 @@ export interface UpdateInfo {
   note: string | null;
 }
 
+export interface ContainerIssue {
+  severity: 'ok' | 'info' | 'problem';
+  code: string;
+  summary: string;
+  detail: string;
+  suggested_actions: string[];
+  attention: boolean;
+  inactive: boolean;
+}
+
 export interface ContainerSummary {
   id: string;
   name: string;
@@ -41,6 +51,9 @@ export interface ContainerSummary {
   ports: string[];
   policy: Policy;
   update: UpdateInfo;
+  issue: ContainerIssue;
+  attention: boolean;
+  inactive: boolean;
   compose: {
     working_dir: string | null;
     config_files: string[];
@@ -52,6 +65,7 @@ export interface StackSummary {
   containers: number;
   running: number;
   unhealthy: number;
+  inactive: number;
   updates_available: number;
   auto_ready: number;
   pinned: number;
@@ -111,6 +125,7 @@ export interface ContainerDetailData {
   env: { key: string; value: string }[];
   command: string[] | null;
   networks: string[];
+  issue: ContainerIssue | null;
   policy: Policy | null;
   update: UpdateInfo | null;
 }

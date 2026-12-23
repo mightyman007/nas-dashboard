@@ -40,6 +40,9 @@ export function ContainerRow({ container }: ContainerRowProps): React.ReactEleme
           {update.note ? ` · ${update.note}` : ''}
         </div>
       )}
+      {container.issue && (container.issue.attention || container.issue.inactive) && container.issue.detail && (
+        <div className="container-update-note">{container.issue.detail}</div>
+      )}
     </Link>
   );
 }
@@ -78,12 +81,21 @@ export function OverviewPage(): React.ReactElement {
               value={data.counts.updates_available ?? 0}
               detail={`${data.counts.auto_ready ?? 0} auto-ready`}
               tone={(data.counts.updates_available ?? 0) > 0 ? 'info' : 'muted'}
+              to="/jobs"
             />
             <MetricCard
-              label="Unhealthy / stopped"
+              label="Needs attention"
               value={data.counts.unhealthy ?? 0}
-              detail={`${data.counts.errors ?? 0} check errors`}
+              detail={`${data.counts.inactive ?? 0} inactive / created`}
               tone={(data.counts.unhealthy ?? 0) > 0 ? 'danger' : 'ok'}
+              to="/attention?filter=attention"
+            />
+            <MetricCard
+              label="Inactive / created"
+              value={data.counts.inactive ?? 0}
+              detail="one-shot / stopped cleanly"
+              tone="muted"
+              to="/attention?filter=inactive"
             />
             <MetricCard
               label="Pinned / managed"
@@ -95,10 +107,23 @@ export function OverviewPage(): React.ReactElement {
               value={data.counts.active_jobs ?? 0}
               detail="serialized updates"
               tone={(data.counts.active_jobs ?? 0) > 0 ? 'warn' : 'muted'}
+              to="/jobs"
             />
           </section>
 
           {data.last_error && <div className="error-banner">Last check error: {data.last_error}</div>}
+          {(data.counts.unhealthy ?? 0) > 0 && (
+            <div className="error-banner">
+              {(data.counts.unhealthy ?? 0)} container(s) need attention.{' '}
+              <Link to="/attention?filter=attention">See what&apos;s wrong and how to fix it →</Link>
+            </div>
+          )}
+          {(data.counts.inactive ?? 0) > 0 && (
+            <div className="info-banner">
+              {(data.counts.inactive ?? 0)} inactive / created container(s) are not errors —{' '}
+              <Link to="/attention?filter=inactive">view explanation</Link>
+            </div>
+          )}
           {data.active_jobs.length > 0 && (
             <div className="info-banner">
               {data.active_jobs.length} update job(s) in progress.{' '}
@@ -151,17 +176,27 @@ function MetricCard({
   value,
   detail,
   tone = 'muted',
+  to,
 }: {
   label: string;
   value: number | string;
   detail: string;
   tone?: 'muted' | 'info' | 'danger' | 'ok' | 'warn';
+  to?: string;
 }): React.ReactElement {
-  return (
-    <div className={`metric-card metric-${tone}`}>
+  const body = (
+    <>
       <div className="metric-label">{label}</div>
       <div className="metric-value">{value}</div>
       <div className="metric-detail">{detail}</div>
-    </div>
+    </>
   );
+  if (to) {
+    return (
+      <Link to={to} className={`metric-card metric-${tone} metric-card-link`}>
+        {body}
+      </Link>
+    );
+  }
+  return <div className={`metric-card metric-${tone}`}>{body}</div>;
 }

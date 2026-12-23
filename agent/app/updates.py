@@ -10,6 +10,7 @@ import httpx
 
 from .config import Settings
 from .docker_ops import DockerOps
+from .health import classify_container
 from .policies import (
     default_policy,
     resolve_policy,
@@ -219,6 +220,7 @@ class UpdateChecker:
             attrs = it["attrs"]
             state = attrs.get("State") or {}
             labels = it["labels"]
+            issue = classify_container(attrs)
             containers.append(
                 {
                     "id": (attrs.get("Id") or "")[:12],
@@ -238,6 +240,9 @@ class UpdateChecker:
                     "ports": _ports_of(attrs),
                     "policy": it["policy"],
                     "update": update,
+                    "issue": issue,
+                    "attention": issue["attention"],
+                    "inactive": issue["inactive"],
                     "compose": {
                         "working_dir": labels.get("com.docker.compose.project.working_dir"),
                         "config_files": [
@@ -265,6 +270,7 @@ class UpdateChecker:
                     "containers": 0,
                     "running": 0,
                     "unhealthy": 0,
+                    "inactive": 0,
                     "updates_available": 0,
                     "auto_ready": 0,
                     "pinned": 0,
@@ -274,8 +280,10 @@ class UpdateChecker:
             st["containers"] += 1
             if c["running"]:
                 st["running"] += 1
-            if (not c["running"]) or c["health"] == "unhealthy":
+            if c["attention"]:
                 st["unhealthy"] += 1
+            if c["inactive"]:
+                st["inactive"] += 1
             u = c["update"]
             if u.get("available"):
                 st["updates_available"] += 1
@@ -289,7 +297,8 @@ class UpdateChecker:
         counts = {
             "total": len(containers),
             "running": sum(1 for c in containers if c["running"]),
-            "unhealthy": sum(1 for c in containers if (not c["running"]) or c["health"] == "unhealthy"),
+            "unhealthy": sum(1 for c in containers if c["attention"]),
+            "inactive": sum(1 for c in containers if c["inactive"]),
             "updates_available": sum(1 for c in containers if c["update"].get("available")),
             "auto_ready": sum(
                 1

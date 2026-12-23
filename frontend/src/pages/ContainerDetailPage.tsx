@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { PolicyMode } from '../api/types';
 import { Badge } from '../components/Badge';
@@ -25,9 +25,15 @@ type TabId = 'logs' | 'diagnostics' | 'terminal' | 'details';
 
 export function ContainerDetailPage(): React.ReactElement {
   const { id = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
-  const [tab, setTab] = useState<TabId>('logs');
+  const queryTab = searchParams.get('tab');
+  const initialTab: TabId =
+    queryTab === 'diagnostics' || queryTab === 'terminal' || queryTab === 'details'
+      ? queryTab
+      : 'logs';
+  const [tab, setTab] = useState<TabId>(initialTab);
   const [confirm, setConfirm] = useState<null | 'stop' | 'restart' | 'update'>(null);
 
   const detail = useQuery({
@@ -105,8 +111,26 @@ export function ContainerDetailPage(): React.ReactElement {
     (o) => o.scope === 'container' && o.key === c.name,
   );
   const running = c.running;
-  const unhealthy = !running || c.health === 'unhealthy';
-  const statusTone = unhealthy ? 'danger' : c.health === 'starting' ? 'warn' : c.health === 'healthy' ? 'ok' : 'info';
+  const issue = c.issue;
+  const unhealthy = Boolean(issue?.attention);
+  const statusTone = unhealthy
+    ? 'danger'
+    : !running
+      ? 'muted'
+      : c.health === 'starting'
+        ? 'warn'
+        : c.health === 'healthy'
+          ? 'ok'
+          : 'info';
+  const statusText = issue?.attention
+    ? issue.summary
+    : !running
+      ? issue?.code === 'created'
+        ? 'created · inactive'
+        : issue?.code === 'exited_cleanly'
+          ? 'exited cleanly'
+          : c.state
+      : `${c.state}${c.health ? ` · ${c.health}` : ''}`;
   const blockedByPolicy = policy?.mode === 'pinned' || policy?.mode === 'ignored';
 
   async function copyText(text: string, label: string): Promise<void> {
@@ -140,7 +164,7 @@ export function ContainerDetailPage(): React.ReactElement {
         <div>
           <h1>{c.name}</h1>
           <div className="detail-sub">
-            <Badge tone={statusTone}>{running ? `${c.state}${c.health ? ` · ${c.health}` : ''}` : c.state}</Badge>
+            <Badge tone={statusTone}>{statusText}</Badge>
             {update && <Badge tone={updateBadgeTone(update)}>{updateBadgeLabel(update)}</Badge>}
             {policy && <Badge tone="muted">{policyLabel(policy.mode)} policy</Badge>}
             <span className="muted mono">{c.image}</span>
@@ -204,6 +228,60 @@ export function ContainerDetailPage(): React.ReactElement {
       </div>
 
       {policy?.note && <p className="policy-note">{policy.note}</p>}
+
+      {issue && (issue.attention || issue.inactive) && (
+        <section className={`panel issue-card issue-${issue.severity}`}>
+          <div className="issue-header">
+            <div>
+              <h3>What&apos;s going on</h3>
+              <div className="issue-title">{issue.summary}</div>
+            </div>
+            <Badge tone={issue.attention ? 'danger' : 'muted'}>
+              {issue.attention ? 'Needs attention' : 'Inactive / informational'}
+            </Badge>
+          </div>
+          <div className="issue-body">
+            <p>{issue.detail}</p>
+          </div>
+          <div className="issue-actions">
+            {issue.suggested_actions.includes('view_logs') && (
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setTab('logs')}>
+                View logs
+              </button>
+            )}
+            {issue.suggested_actions.includes('diagnostics') && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={() => setTab('diagnostics')}
+              >
+                Open diagnostics
+              </button>
+            )}
+            {issue.suggested_actions.includes('restart') && running && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                disabled={actionMutation.isPending}
+                onClick={() => actionMutation.mutate('restart')}
+              >
+                Restart container
+              </button>
+            )}
+            {issue.suggested_actions.includes('start') && !running && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                disabled={actionMutation.isPending}
+                onClick={() => actionMutation.mutate('start')}
+              >
+                Start container
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {detail.data.recent_jobs.length > 0 && (
         <div className="panel recent-jobs">
           <div className="panel-header">Recent jobs for this container</div>

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
   containerDisplayVersion,
+  containerStatusLabel,
+  containerStatusTone,
   formatDuration,
   policyLabel,
   shortDigest,
@@ -83,5 +85,57 @@ describe('format helpers', () => {
 
     // Postcondition.
     expect(result).toBe('v4.0.2');
+  });
+
+  test('should show muted inactive badge for created one-shot container', () => {
+    // Precondition.
+    const container = {
+      state: 'created',
+      running: false,
+      health: null,
+      issue: {
+        severity: 'info',
+        code: 'created',
+        summary: 'Toolbox container',
+        detail: 'starts on demand',
+        suggested_actions: [],
+        attention: false,
+        inactive: true,
+      },
+    } as unknown as ContainerSummary;
+
+    // Under test.
+    const tone = containerStatusTone(container);
+    const label = containerStatusLabel(container);
+
+    // Postcondition.
+    expect(tone).toBe('muted');
+    expect(label).toBe('created · inactive');
+  });
+
+  test('should show danger badge with issue summary for unhealthy container', () => {
+    // Precondition.
+    const container = {
+      state: 'running',
+      running: true,
+      health: 'unhealthy',
+      issue: {
+        severity: 'problem',
+        code: 'unhealthy',
+        summary: 'Health check is failing',
+        detail: 'connection refused',
+        suggested_actions: ['view_logs'],
+        attention: true,
+        inactive: false,
+      },
+    } as unknown as ContainerSummary;
+
+    // Under test.
+    const tone = containerStatusTone(container);
+    const label = containerStatusLabel(container);
+
+    // Postcondition.
+    expect(tone).toBe('danger');
+    expect(label).toBe('Health check is failing');
   });
 });

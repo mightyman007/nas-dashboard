@@ -22,6 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from .config import Settings
 from .docker_ops import DockerOps
+from .health import classify_container
 from .jobs import JobManager
 from .notify import notify
 from .policies import MODES, default_policy, is_within_window, resolve_policy
@@ -330,6 +331,7 @@ def create_app(
             "env": _redact_env((attrs.get("Config") or {}).get("Env") or []),
             "command": (attrs.get("Config") or {}).get("Cmd"),
             "networks": list(((attrs.get("NetworkSettings") or {}).get("Networks") or {}).keys()),
+            "issue": classify_container(attrs),
             "policy": summary["policy"] if summary else None,
             "update": summary["update"] if summary else None,
         }

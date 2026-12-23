@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { api } from '../api/client';
 import { formatRelativeTime } from '../format';
 import { useToast } from './ToastContext';
@@ -57,11 +57,15 @@ export function Layout(): React.ReactElement {
                 <strong>{counts.updates_available ?? 0}</strong>
               </div>
               <div className="side-stat">
-                <span>Unhealthy</span>
+                <span>Needs attention</span>
                 <strong className={(counts.unhealthy ?? 0) > 0 ? 'text-danger' : ''}>
                   {counts.unhealthy ?? 0}
                 </strong>
               </div>
+              <Link to="/attention?filter=all" className="side-stat side-stat-link">
+                <span>Inactive / created</span>
+                <strong>{counts.inactive ?? 0}</strong>
+              </Link>
             </>
           )}
           <div className="agent-line">
