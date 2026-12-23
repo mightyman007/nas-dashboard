@@ -1,0 +1,27 @@
+name: nas-dashboard
+
+services:
+  agent:
+    build: ./agent
+    image: nas-dashboard-agent:local
+    container_name: nas-dashboard-agent
+    restart: unless-stopped
+    env_file:
+      - ./agent.env
+    environment:
+      - TZ=America/Los_Angeles
+      - DASHBOARD_DB=/data/dashboard.db
+      - IMMICH_DIR=/volume1/appdata/immich
+      - PIPELINE_DIR=/volume1/media/.pipeline
+      - PLEX_URL=http://192.168.0.191:32400
+      - IMMICH_API_URL=http://192.168.0.191:2283
+    ports:
+      - "100.75.25.33:8787:8787"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+      - /volume1/appdata:/volume1/appdata
+      - /volume1/docker:/volume1/docker
+      - /volume1/appdata/homelab-media:/stack
+      - /volume1/media/audiobookshelf:/volume1/media/audiobookshelf:ro
+      - /volume1/media/.pipeline:/volume1/media/.pipeline:ro

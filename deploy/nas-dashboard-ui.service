@@ -1,0 +1,12 @@
+[Unit]
+Description=NAS Dashboard local UI server
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/nas-dashboard
+ExecStart=%h/Projects/nas-dashboard/.venv/bin/uvicorn server.app.main:create_app --factory --host 127.0.0.1 --port 8788
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
