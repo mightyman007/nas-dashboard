@@ -10,7 +10,7 @@ class Settings:
     db_path: str = "/data/dashboard.db"
     immich_dir: str = "/volume1/appdata/immich"
     pipeline_dir: str = "/volume1/media/.pipeline"
-    plex_url: str = "http://192.168.0.191:32400"
+    plex_url: str = "http://192.168.0.49:32400"
     immich_api_url: str = "http://192.168.0.191:2283"
     tz: str = "America/Los_Angeles"
     check_interval_seconds: int = 45
@@ -26,7 +26,7 @@ class Settings:
             db_path=os.environ.get("DASHBOARD_DB", "/data/dashboard.db"),
             immich_dir=os.environ.get("IMMICH_DIR", "/volume1/appdata/immich"),
             pipeline_dir=os.environ.get("PIPELINE_DIR", "/volume1/media/.pipeline"),
-            plex_url=os.environ.get("PLEX_URL", "http://192.168.0.191:32400"),
+            plex_url=os.environ.get("PLEX_URL", "http://192.168.0.49:32400"),
             immich_api_url=os.environ.get("IMMICH_API_URL", "http://192.168.0.191:2283"),
             tz=os.environ.get("TZ", "America/Los_Angeles"),
         )

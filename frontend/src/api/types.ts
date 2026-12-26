@@ -93,6 +93,18 @@ export interface Settings {
   major_soak_days: number;
 }
 
+export interface AgentInfo {
+  id: string;
+  label: string;
+  default: boolean;
+}
+
+export interface UiConfig {
+  osu_enabled: boolean;
+  agents: AgentInfo[];
+  default_agent: string;
+}
+
 export interface Overview {
   generated_at: string;
   agent: { version: string };
@@ -150,4 +162,38 @@ export interface AuditEntry {
   action: string;
   target: string;
   detail: string;
+}
+
+export interface OsuSnapshot {
+  name: string;
+  size_bytes: number;
+  created_at: string;
+  is_latest: boolean;
+}
+
+export interface OsuJob {
+  id: string;
+  action: 'backup' | 'restore';
+  target: string | null;
+  status: 'running' | 'success' | 'error';
+  started_at: string;
+  finished_at: string | null;
+  output: string;
+  error: string | null;
+}
+
+export interface OsuStatus {
+  osu_running: boolean;
+  data_dir: string;
+  data_exists: boolean;
+  data_size_bytes: number;
+  backup_dest: string;
+  nas_available: boolean;
+  snapshots: OsuSnapshot[];
+  latest: string | null;
+  last_backup: OsuSnapshot | null;
+  retention_keep: number;
+  schedule: string;
+  script_available: boolean;
+  job: OsuJob | null;
 }

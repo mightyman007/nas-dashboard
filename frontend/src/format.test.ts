@@ -3,6 +3,7 @@ import {
   containerDisplayVersion,
   containerStatusLabel,
   containerStatusTone,
+  formatBytes,
   formatDuration,
   policyLabel,
   shortDigest,
@@ -51,6 +52,15 @@ describe('format helpers', () => {
     // Postcondition.
     expect(label).toBe('Update available (soaking)');
     expect(tone).toBe('warn');
+  });
+
+  test('should format byte sizes for humans', () => {
+    // Precondition / Under test / Postcondition.
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB');
+    expect(formatBytes(512 * 1024 * 1024)).toBe('512 MB');
   });
 
   test('should format duration when started in past', () => {

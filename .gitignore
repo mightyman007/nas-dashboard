@@ -8,3 +8,5 @@ frontend/dist/
 *.db
 agent.env
 data/
+pc-agent.env
+pc-data/

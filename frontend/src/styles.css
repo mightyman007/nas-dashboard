@@ -1010,6 +1010,37 @@ h3 {
   gap: 12px;
 }
 
+.osu-snapshot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.osu-snapshot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.osu-snapshot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.osu-snapshot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .job-detail-header {
   display: flex;
   justify-content: space-between;
@@ -1160,4 +1191,15 @@ h3 {
   .container-badges {
     justify-content: flex-start;
   }
+}
+
+.host-select {
+  appearance: auto;
+  background: var(--panel, #1b2130);
+  border: 1px solid var(--border, #38445c);
+  border-radius: 6px;
+  color: inherit;
+  font-size: 0.78rem;
+  padding: 0.18rem 0.4rem;
+  margin-right: 0.5rem;
 }
