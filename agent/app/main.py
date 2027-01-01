@@ -14,6 +14,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,9 +25,12 @@ from .config import Settings
 from .docker_ops import DockerOps
 from .health import classify_container
 from .jobs import JobManager
+from .media import MediaService
 from .notify import notify
 from .policies import MODES, default_policy, is_within_window, resolve_policy
 from .registry import RegistryChecker
+from .resources import collect_resources_with_consumers
+from .skills import SkillsStatusService
 from .store import Store
 from .updates import UpdateChecker
 from .versioning import GitHubReleases
@@ -37,6 +41,8 @@ from .workflows import (
 )
 
 AGENT_VERSION = "0.1.0"
+AUTO_COOLDOWN_SECONDS = 6 * 3600
+AUTO_RETRY_COOLDOWN_SECONDS = 15 * 60
 SECRET_RE = re.compile(r"(PASS|TOKEN|SECRET|KEY|AUTH|CREDENTIAL|WEBHOOK)", re.I)
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 
@@ -70,6 +76,11 @@ def create_app(
     registry = registry or RegistryChecker(store, ttl_seconds=settings.registry_ttl_seconds)
     github = github or GitHubReleases(settings.github_ttl_seconds)
     checker = UpdateChecker(settings, ops, registry, store, github=github)
+    skills_service = SkillsStatusService(
+        repo_dir=Path(settings.skills_repo_dir),
+        status_file=Path(settings.skills_status_file),
+        opencode_dir=Path(settings.opencode_dir),
+    )
     ctx = {
         "settings": settings,
         "ops": ops,
@@ -78,6 +89,9 @@ def create_app(
         "github": github,
     }
 
+    auto_last_attempt: dict[str, float] = {}
+    auto_last_failed: dict[str, bool] = {}
+
     def _on_job_finish(job: dict[str, Any]) -> None:
         try:
             checker.refresh(force=False)
@@ -85,6 +99,10 @@ def create_app(
             pass
         if job.get("kind") != "update":
             return
+        target = str(job.get("target") or "")
+        if target:
+            auto_last_attempt[target] = time.time()
+            auto_last_failed[target] = job.get("status") != "success"
         if job.get("status") == "success":
             result = job.get("result") or {}
             if result.get("deferred"):
@@ -101,7 +119,49 @@ def create_app(
 
     jobs = JobManager(store, on_finish=_on_job_finish)
     stop_event = threading.Event()
-    recent_auto: dict[str, float] = {}
+    health_seen: dict[str, str] = {}
+    media = MediaService(
+        store,
+        shoko_db=settings.shoko_db,
+        shoko_api_url=settings.shoko_api_url,
+        library_root=settings.media_library_root,
+        staging_dir=settings.media_staging_dir,
+        ugreen_anime_root=settings.media_ugreen_anime_root,
+        desktop_downloads_dir=settings.media_desktop_downloads_dir,
+        qb_url=settings.qb_url,
+        qb_username=settings.qb_username,
+        qb_password=settings.qb_password,
+        qb_save_path=settings.qb_save_path,
+        env_file=settings.homelab_env_file,
+    )
+
+    def _sync_health_notifications() -> None:
+        snap = checker.snapshot()
+        for c in snap.get("containers", []):
+            name = c.get("name") or ""
+            if not name:
+                continue
+            issue = c.get("issue") or {}
+            if issue.get("attention"):
+                code = issue.get("code") or "problem"
+                if health_seen.get(name) != code:
+                    summary = issue.get("summary") or "needs attention"
+                    detail = issue.get("detail") or ""
+                    notify(
+                        settings,
+                        f"homelab: {name} needs attention",
+                        f"{summary}\n{detail}".strip()[:1500],
+                        "4",
+                    )
+                    health_seen[name] = code
+            elif name in health_seen:
+                health_seen.pop(name, None)
+                notify(
+                    settings,
+                    f"homelab: {name} recovered",
+                    f"{name} is back to normal.",
+                    "3",
+                )
 
     def _runner_for(workflow: str, name: str):
         if workflow == "immich":
@@ -175,6 +235,47 @@ def create_app(
                 if now - last_refresh >= settings.check_interval_seconds:
                     checker.refresh(force=False)
                     last_refresh = time.time()
+                _sync_health_notifications()
+                try:
+                    media.poll_downloads()
+                except Exception:
+                    pass
+                try:
+                    media.poll_desktop_imports()
+                except Exception:
+                    pass
+                try:
+                    media.poll_qb_completions()
+                except Exception:
+                    pass
+                try:
+                    media.poll_library_changes()
+                except Exception:
+                    pass
+                try:
+                    media.poll_shoko_scan()
+                except Exception:
+                    pass
+                try:
+                    media.poll_autolinks()
+                except Exception:
+                    pass
+                try:
+                    media.maybe_auto_search()
+                except Exception:
+                    pass
+                try:
+                    media.poll_auto_approvals()
+                except Exception:
+                    pass
+                try:
+                    media.poll_unrecognized_fixes()
+                except Exception:
+                    pass
+                try:
+                    media.poll_anidb_ban()
+                except Exception:
+                    pass
                 db_settings = store.get_settings()
                 if db_settings["auto_enabled"]:
                     local_now = datetime.now(ZoneInfo(settings.tz))
@@ -190,11 +291,19 @@ def create_app(
                             )
                             if any(j["target"] == target for j in store.active_jobs()):
                                 continue
-                            if time.time() - recent_auto.get(target, 0) < 6 * 3600:
-                                continue
-                            recent_auto[target] = time.time()
+                            last_attempt = auto_last_attempt.get(target)
+                            if last_attempt is not None:
+                                cooldown = (
+                                    AUTO_RETRY_COOLDOWN_SECONDS
+                                    if auto_last_failed.get(target)
+                                    else AUTO_COOLDOWN_SECONDS
+                                )
+                                if time.time() - last_attempt < cooldown:
+                                    continue
                             try:
                                 res = _enqueue_update(c["name"])
+                                auto_last_attempt[target] = time.time()
+                                auto_last_failed[target] = False
                                 store.audit(
                                     "auto_update_enqueued",
                                     c["name"],
@@ -240,6 +349,260 @@ def create_app(
             docker_info = {"error": str(e)}
         return {"ok": True, "service": "nas-dashboard-agent", "version": AGENT_VERSION,
                 "docker": docker_info}
+
+    @app.get("/api/resources")
+    def resources(_: None = Depends(require_auth)) -> dict[str, Any]:
+        return collect_resources_with_consumers(settings.resources_url)
+
+    @app.get("/api/skills/status")
+    def skills_status(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return skills_service.status()
+        except Exception as e:
+            return {"configured": False, "error": str(e)}
+
+    # ---------- Media (Shoko / Nyaa / qBittorrent) ----------
+    @app.get("/api/media/release-folders")
+    def media_release_folders(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.release_folders()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.get("/api/media/release-series")
+    def media_release_series(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.release_series()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.post("/api/media/release-swap")
+    def media_release_swap(body: dict[str, Any], _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.swap_release(
+                str(body.get("folder") or ""),
+                int(body.get("series_id")),
+                dry_run=bool(body.get("dry_run", False)),
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/status")
+    def media_status(_: None = Depends(require_auth)) -> dict[str, Any]:
+        return media.status()
+
+    @app.get("/api/media/duplicates")
+    def media_duplicates(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.duplicates()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.get("/api/media/vfs-health")
+    def media_vfs_health(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.shoko_vfs_health()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.post("/api/media/vfs/rebuild")
+    def media_vfs_rebuild(body: dict[str, Any] | None = None, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            clean = bool((body or {}).get("clean", True))
+            return media.trigger_vfs_rebuild(clean=clean)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/duplicates/summary")
+    def media_duplicates_summary(_: None = Depends(require_auth)) -> dict[str, Any]:
+        return media.duplicates_summary()
+
+    @app.post("/api/media/duplicates/action")
+    def media_duplicate_action(body: dict[str, Any], _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            file_id = int(body.get("file_id"))
+            action = str(body.get("action") or "")
+            return media.duplicate_action(file_id, action)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/duplicates/action-bulk")
+    def media_duplicate_action_bulk(body: dict[str, Any], _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.duplicate_action_bulk(
+                list(body.get("file_ids") or []),
+                str(body.get("action") or "delete"),
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/missing")
+    def media_missing(include_specials: bool = Query(default=False), _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.missing(include_specials=include_specials)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.post("/api/media/nyaa/search")
+    def media_nyaa_search(body: dict[str, Any], _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            series_id = int(body.get("series_id"))
+            episodes_raw = body.get("episodes") or []
+            episodes = [int(x) for x in episodes_raw] if isinstance(episodes_raw, list) else []
+            include_batches = body.get("include_batches")
+            min_seeders = body.get("min_seeders")
+            return media.search_nyaa(
+                series_id,
+                episodes=episodes or None,
+                include_batches=None if include_batches is None else bool(include_batches),
+                min_seeders=None if min_seeders is None else int(min_seeders),
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/search-now")
+    def media_search_now(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.search_now()
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/prefetch-similar")
+    def media_prefetch_similar(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.prefetch_similar()
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/auto-approve/run")
+    def media_auto_approve_run(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.poll_auto_approvals(force=True)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/auto-approve/reset")
+    def media_auto_approve_reset(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.reset_auto_approve()
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/unrecognized/fix")
+    def media_unrecognized_fix(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.poll_unrecognized_fixes(force=True)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/unrecognized")
+    def media_unrecognized(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.unrecognized_files()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.post("/api/media/unrecognized/purge-missing")
+    def media_unrecognized_purge(body: dict[str, Any] | None = None, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            dry_run = bool((body or {}).get("dry_run"))
+            return media.unrecognized_purge_missing(dry_run=dry_run)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/unrecognized/series")
+    def media_unrecognized_series(
+        q: str = Query(default=""),
+        _: None = Depends(require_auth),
+    ) -> dict[str, Any]:
+        try:
+            return media.unrecognized_series_search(q)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/unrecognized/series/{series_id}/episodes")
+    def media_unrecognized_series_episodes(
+        series_id: int,
+        _: None = Depends(require_auth),
+    ) -> dict[str, Any]:
+        try:
+            return media.unrecognized_series_episodes(series_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/unrecognized/{file_id}/ignore")
+    def media_unrecognized_ignore(file_id: int, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.unrecognized_ignore(file_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/unrecognized/{file_id}/link")
+    def media_unrecognized_link(
+        file_id: int,
+        body: dict[str, Any] | None = None,
+        _: None = Depends(require_auth),
+    ) -> dict[str, Any]:
+        try:
+            episode_id = int((body or {}).get("episode_id") or 0)
+            if not episode_id:
+                raise ValueError("episode_id is required")
+            return media.unrecognized_link(file_id, episode_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/api/media/review")
+    def media_review(status: str | None = Query(default=None), _: None = Depends(require_auth)) -> dict[str, Any]:
+        return media.list_reviews(status=status)
+
+    @app.post("/api/media/review/{review_id}/approve")
+    def media_review_approve(review_id: str, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.approve_review(review_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/review/{review_id}/reject")
+    def media_review_reject(review_id: str, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.reject_review(review_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/api/media/desktop/import")
+    def media_desktop_import(body: dict[str, Any] | None = None, _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            dry_run = bool((body or {}).get("dry_run", False))
+            return media.import_desktop_completed(dry_run=dry_run)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.post("/api/media/desktop/undo")
+    def media_desktop_undo(_: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            return media.undo_last_desktop_import()
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    @app.get("/api/media/logs")
+    def media_logs(
+        limit: int = Query(default=200, ge=1, le=1000),
+        level: str | None = Query(default=None),
+        _: None = Depends(require_auth),
+    ) -> dict[str, Any]:
+        return {"logs": store.list_media_logs(limit=limit, level=level)}
+
+    @app.get("/api/media/settings")
+    def media_settings(_: None = Depends(require_auth)) -> dict[str, Any]:
+        return {"settings": store.get_media_settings()}
+
+    @app.put("/api/media/settings")
+    def media_settings_update(body: dict[str, Any], _: None = Depends(require_auth)) -> dict[str, Any]:
+        try:
+            updated = store.update_media_settings(body)
+        except (TypeError, ValueError) as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        return {"settings": updated}
 
     @app.get("/api/overview")
     def overview(_: None = Depends(require_auth)) -> dict[str, Any]:

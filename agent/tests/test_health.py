@@ -1,8 +1,29 @@
+from datetime import datetime, timedelta, timezone
+
 from app.health import classify_container
 
 
-def _attrs(status="running", health=None, exit_code=0, error="", name="/demo", project="demo", restart_count=0):
-    state = {"Status": status, "Running": status == "running", "ExitCode": exit_code, "Error": error}
+def _attrs(
+    status="running",
+    health=None,
+    exit_code=0,
+    error="",
+    name="/demo",
+    project="demo",
+    restart_count=0,
+    started_at=None,
+):
+    if started_at is None and status == "running":
+        started_at = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime(
+            "%Y-%m-%dT%H:%M:%S.%fZ"
+        )
+    state = {
+        "Status": status,
+        "Running": status == "running",
+        "ExitCode": exit_code,
+        "Error": error,
+        "StartedAt": started_at or "",
+    }
     if health:
         state["Health"] = {"Status": health, "Log": [{"Output": "probe failed: connection refused"}]}
     return {
@@ -84,3 +105,54 @@ def test_should_report_healthy_running_container_as_ok():
     assert issue["severity"] == "ok"
     assert issue["attention"] is False
     assert issue["inactive"] is False
+
+
+def test_should_mark_recent_restart_loop_as_problem():
+    # Precondition: running briefly after many restarts.
+    started = (datetime.now(timezone.utc) - timedelta(seconds=5)).strftime(
+        "%Y-%m-%dT%H:%M:%S.%fZ"
+    )
+    attrs = _attrs(status="running", restart_count=40, started_at=started)
+
+    # Under test.
+    issue = classify_container(attrs)
+
+    # Postcondition.
+    assert issue["severity"] == "problem"
+    assert issue["attention"] is True
+    assert issue["code"] == "restart_loop"
+    assert "40" in issue["detail"]
+    assert "view_logs" in issue["suggested_actions"]
+
+
+def test_should_not_flag_historical_restart_count_once_container_has_been_stable():
+    # Precondition: high count but uptime is well beyond the restart-loop window.
+    started = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime(
+        "%Y-%m-%dT%H:%M:%S.%fZ"
+    )
+    attrs = _attrs(status="running", restart_count=40, started_at=started)
+
+    # Under test.
+    issue = classify_container(attrs)
+
+    # Postcondition.
+    assert issue["code"] == "healthy"
+    assert issue["attention"] is False
+
+
+def test_should_identify_locked_database_in_restart_loop_logs():
+    # Precondition: recent restart loop with H2/NFS lock error in logs.
+    started = (datetime.now(timezone.utc) - timedelta(seconds=2)).strftime(
+        "%Y-%m-%dT%H:%M:%S.%fZ"
+    )
+    attrs = _attrs(status="running", restart_count=12, started_at=started)
+    logs = "MVStoreException: The file is locked: /home/suwayomi/.local/share/Tachidesk/database.mv.db"
+
+    # Under test.
+    issue = classify_container(attrs, recent_logs=logs)
+
+    # Postcondition.
+    assert issue["attention"] is True
+    assert issue["code"] == "restart_loop"
+    assert "Database locked" in issue["summary"]
+    assert "NFS" in issue["detail"]

@@ -12,6 +12,10 @@ import httpx
 from .versioning import parse_api_version, parse_version
 
 
+PULL_MAX_ATTEMPTS = 3
+PULL_RETRY_DELAY_SECONDS = 5.0
+
+
 class WorkflowError(Exception):
     pass
 
@@ -166,11 +170,21 @@ def run_generic_update(ctx: dict[str, Any], container_ref: str, log: Callable[[s
     project, working_dir, _files, base = compose_context(ops, attrs)
     log(f"{name}: project={project} service={service} image={old_image_ref}")
     log(f"{name}: pulling image...")
-    rc = ops.run_streaming(
-        base + ["pull", service], log=log, cwd=working_dir, timeout=ctx["settings"].compose_timeout_seconds
-    )
+    rc = 1
+    for attempt in range(1, PULL_MAX_ATTEMPTS + 1):
+        rc = ops.run_streaming(
+            base + ["pull", service], log=log, cwd=working_dir, timeout=ctx["settings"].compose_timeout_seconds
+        )
+        if rc == 0:
+            break
+        if attempt < PULL_MAX_ATTEMPTS:
+            log(
+                f"{name}: pull failed (rc={rc}), retrying in {PULL_RETRY_DELAY_SECONDS:.0f}s "
+                f"({attempt}/{PULL_MAX_ATTEMPTS})"
+            )
+            time.sleep(PULL_RETRY_DELAY_SECONDS)
     if rc != 0:
-        raise WorkflowError(f"docker compose pull failed (rc={rc})")
+        raise WorkflowError(f"docker compose pull failed (rc={rc}) after {PULL_MAX_ATTEMPTS} attempts")
     log(f"{name}: recreating container...")
     rc = ops.run_streaming(
         base + ["up", "-d", "--no-deps", service],

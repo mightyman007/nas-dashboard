@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, getActiveHost } from '../api/client';
 import type { PolicyMode } from '../api/types';
 import { Badge } from '../components/Badge';
 import { LogsPanel } from '../components/LogsPanel';
@@ -25,6 +25,7 @@ type TabId = 'logs' | 'diagnostics' | 'terminal' | 'details';
 
 export function ContainerDetailPage(): React.ReactElement {
   const { id = '' } = useParams();
+  const isAllHost = getActiveHost() === 'all';
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -106,7 +107,7 @@ export function ContainerDetailPage(): React.ReactElement {
   const c = detail.data.container;
   const policy = detail.data.policy;
   const update = detail.data.update;
-  const summary = overview.data?.containers.find((x) => x.name === c.name);
+  const summary = overview.data?.containers.find((x) => x.id === id || x.name === c.name);
   const containerOverride = policies.data?.overrides.find(
     (o) => o.scope === 'container' && o.key === c.name,
   );
@@ -165,13 +166,14 @@ export function ContainerDetailPage(): React.ReactElement {
           <h1>{c.name}</h1>
           <div className="detail-sub">
             <Badge tone={statusTone}>{statusText}</Badge>
+            {summary?.host_label && <Badge tone="muted">{summary.host_label}</Badge>}
             {update && <Badge tone={updateBadgeTone(update)}>{updateBadgeLabel(update)}</Badge>}
             {policy && <Badge tone="muted">{policyLabel(policy.mode)} policy</Badge>}
             <span className="muted mono">{c.image}</span>
           </div>
         </div>
         <div className="page-actions">
-          {policy && (
+          {policy && !isAllHost && (
             <label className="field-inline">
               Policy
               <PolicySelect

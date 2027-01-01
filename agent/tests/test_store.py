@@ -49,3 +49,18 @@ def test_should_redact_secrets_in_audit_roundtrip():
     assert entries[0]["action"] == "terminal_open"
     assert entries[0]["target"] == "immich_server"
     store.close()
+
+
+def test_should_persist_qb_auto_import_setting_and_completion_events():
+    store = Store(":memory:")
+    assert store.get_media_settings()["qb_auto_import"] is True
+    updated = store.update_media_settings({"qb_auto_import": False})
+    assert updated["qb_auto_import"] is False
+    assert store.get_media_settings()["qb_auto_import"] is False
+    assert store.get_media_qb_event("nas", "ABC") is None
+    store.record_media_qb_event("nas", "ABC", "Show", "imported", {"files": 1})
+    event = store.get_media_qb_event("nas", "abc")
+    assert event["status"] == "imported"
+    store.record_media_qb_event("nas", "abc", "Show", "unmatched", {"files": 0})
+    assert store.get_media_qb_event("nas", "abc")["status"] == "unmatched"
+    store.close()

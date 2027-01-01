@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shoko Unrecognized Files — Simple Picture Guide</title>
+  <style>
+    :root {
+      --bg: #f7f9ff;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #53627a;
+      --blue: #2563eb;
+      --green: #15803d;
+      --green-bg: #ecfdf5;
+      --red: #dc2626;
+      --red-bg: #fff1f2;
+      --yellow-bg: #fffbeb;
+      --border: #dbe4f0;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    main { max-width: 1050px; margin: 0 auto; padding: 28px 18px 60px; }
+    header { text-align: center; margin-bottom: 26px; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 10px; }
+    header p { font-size: 1.15rem; color: var(--muted); margin: 0; }
+    .legend {
+      display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;
+      margin: 18px 0 0; font-weight: 700;
+    }
+    .legend span { background: #fff; border: 2px solid var(--red); border-radius: 999px; padding: 6px 14px; }
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin: 18px 0;
+      box-shadow: 0 10px 30px rgba(25, 50, 100, .06);
+    }
+    h2 { font-size: 1.55rem; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+    .step-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 2.2rem; height: 2.2rem; border-radius: 999px;
+      background: var(--blue); color: #fff; font-size: 1.05rem; flex: none;
+    }
+    .step-card { border-left: 6px solid var(--blue); }
+    .big-picture img, .diagram img {
+      width: 100%; height: auto; display: block; border-radius: 12px;
+      border: 1px solid var(--border); cursor: zoom-in;
+    }
+    figure { margin: 14px 0 0; }
+    figcaption { color: var(--muted); font-size: .95rem; margin-top: 8px; }
+    .tap { font-weight: 800; color: var(--red); }
+    .pill {
+      display: inline-block; padding: 2px 10px; border-radius: 999px;
+      font-weight: 700; font-size: .9rem;
+    }
+    .pill-red { background: var(--red-bg); color: var(--red); }
+    .pill-green { background: var(--green-bg); color: var(--green); }
+    .pill-yellow { background: var(--yellow-bg); color: #92400e; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .mini-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #fbfdff; }
+    .mini-card h3 { margin: 0 0 6px; font-size: 1.1rem; }
+    .mini-card p { margin: 0; color: var(--muted); }
+    .quick { background: var(--green-bg); border-color: #86efac; }
+    .quick h2 { color: var(--green); }
+    .note { background: var(--yellow-bg); border-left: 6px solid #f59e0b; padding: 12px 16px; border-radius: 10px; }
+    code { background: #eef2ff; padding: 2px 6px; border-radius: 6px; }
+    a { color: var(--blue); }
+    .center { text-align: center; }
+    .small { font-size: .92rem; color: var(--muted); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } section.card { padding: 18px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>How to clean up Shoko <span style="color:var(--blue)">Unrecognized</span> files</h1>
+    <p>A simple picture guide. Look for the <strong>red box</strong> — that is the button to press.</p>
+    <div class="legend"><span>Red box = press here</span><span>Blue numbers = step order</span></div>
+  </header>
+
+  <section class="card">
+    <h2>What is this page?</h2>
+    <p>Shoko sometimes sees a video file and is not sure what anime episode it is. It puts that file in a list called <strong>Unrecognized</strong>. This guide tells you which buttons to press to clean that list up.</p>
+    <div class="grid-3" style="margin-top:16px;">
+      <div class="mini-card">
+        <h3><span class="pill pill-yellow">staging</span></h3>
+        <p>This file is still in the download area. It is safe to ignore it.</p>
+      </div>
+      <div class="mini-card">
+        <h3><span class="pill pill-red">missing on disk</span></h3>
+        <p>Shoko remembers a file that has already been moved or deleted. We can clean up that old row.</p>
+      </div>
+      <div class="mini-card">
+        <h3><span class="pill pill-green">library file</span></h3>
+        <p>This is a real file in the library, but Shoko does not know which episode it is. We can link it by hand.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Flowchart: what to do</h2>
+    <figure>
+      <a href="img/media-unrecognized/00-flowchart.svg" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/00-flowchart.svg" alt="Flowchart showing the order: purge missing rows, ignore staging, link library files">
+      </a>
+      <figcaption>Follow the boxes from left to right. Red boxes are buttons to press in the dashboard.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card step-card">
+    <h2><span class="step-badge">1</span> Open the Media page</h2>
+    <p>Click <strong>Media</strong> on the left side of the dashboard.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/01-media-tab.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/01-media-tab.png" alt="The Media page with the Unrecognized tab outlined in red">
+      </a>
+      <figcaption>The <span class="tap">Unrecognized</span> tab is outlined in red. We will click it in the next step.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card step-card">
+    <h2><span class="step-badge">2</span> Click the Unrecognized tab</h2>
+    <p>Click the tab called <strong>Unrecognized</strong> at the top.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/02-unrecognized-tab.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/02-unrecognized-tab.png" alt="The Unrecognized tab showing the summary and file list">
+      </a>
+      <figcaption>Now you can see the summary line and the list of files.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card">
+    <h2>Read the summary line</h2>
+    <p>The top line looks like this:</p>
+    <p><code>92 unrecognized file(s) · 92 staging · 0 library · 62 missing on disk · 90.6 GB</code></p>
+    <p>Use those words to decide what to press:</p>
+    <div class="grid-3">
+      <div class="mini-card"><h3>missing on disk</h3><p>Press <strong>Purge stale rows</strong>.</p></div>
+      <div class="mini-card"><h3>staging</h3><p>Press <strong>Ignore staging</strong>.</p></div>
+      <div class="mini-card"><h3>library</h3><p>Press <strong>Link to episode</strong> on the row.</p></div>
+    </div>
+  </section>
+
+  <section class="card step-card">
+    <h2><span class="step-badge">3</span> Clean up missing files</h2>
+    <div class="note">Only do this if the summary says <strong>missing on disk</strong> is more than 0. If the button is grey, you can skip this step.</div>
+    <p>Press the button in the red box: <span class="tap">Purge stale rows</span>.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/05-purge-stale-button.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/05-purge-stale-button.png" alt="The summary panel with Purge stale rows outlined in red">
+      </a>
+    </figure>
+    <p>Then press the red button in the pop-up to say yes.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/06-purge-confirm.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/06-purge-confirm.png" alt="The Purge stale rows confirmation pop-up with the confirm button outlined in red">
+      </a>
+    </figure>
+    <p class="small">This only removes Shoko rows for files that are already gone. It does not delete real files.</p>
+  </section>
+
+  <section class="card step-card">
+    <h2><span class="step-badge">4</span> Ignore the staging files</h2>
+    <p>Press the button in the red box: <span class="tap">Ignore staging</span>.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/03-ignore-staging.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/03-ignore-staging.png" alt="The summary panel with Ignore staging outlined in red">
+      </a>
+    </figure>
+    <p>Then press the red button in the pop-up to say yes.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/04-ignore-confirm.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/04-ignore-confirm.png" alt="The Ignore unrecognized files pop-up with the confirm button outlined in red">
+      </a>
+    </figure>
+    <p class="small">This marks the staging files as ignored in Shoko. They stay on disk. Plex is not changed.</p>
+  </section>
+
+  <section class="card step-card">
+    <h2><span class="step-badge">5</span> Link a real library file (only if needed)</h2>
+    <p>Do this for a real library file that Shoko did not recognise. Press <span class="tap">Link to episode</span> on that row.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/07-row-link-button.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/07-row-link-button.png" alt="A file row with the Link to episode button outlined in red">
+      </a>
+    </figure>
+    <p>Type the anime name and press <strong>Search series</strong>.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/08-link-search.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/08-link-search.png" alt="The link pop-up with the series search box outlined in red">
+      </a>
+    </figure>
+    <p>Click the correct series.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/09-link-series.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/09-link-series.png" alt="The link pop-up showing series results with the first result outlined in red">
+      </a>
+    </figure>
+    <p>Click the correct episode. Then press <strong>Link to selected episode</strong>.</p>
+    <figure class="big-picture">
+      <a href="img/media-unrecognized/10-link-episodes.png" target="_blank" rel="noopener">
+        <img src="img/media-unrecognized/10-link-episodes.png" alt="The link pop-up showing the episode list with the first episode outlined in red">
+      </a>
+    </figure>
+  </section>
+
+  <section class="card step-card quick">
+    <h2><span class="step-badge" style="background:var(--green)">6</span> Finish</h2>
+    <p>Press <strong>Run auto-fix now</strong> if you want to let Shoko try one more time.</p>
+    <p>Then look at the top line again. If everything is clean, you are done!</p>
+    <p class="small">If a few files are still left, they are probably library files that need another <strong>Link to episode</strong> step.</p>
+  </section>
+
+  <section class="card">
+    <h2>Super quick version</h2>
+    <ol>
+      <li>Click <strong>Media</strong>, then click <strong>Unrecognized</strong>.</li>
+      <li>If you see <strong>missing on disk</strong>: press <strong>Purge stale rows</strong> → confirm.</li>
+      <li>If you see <strong>staging</strong>: press <strong>Ignore staging</strong> → confirm.</li>
+      <li>If you see a real library file: press <strong>Link to episode</strong> on that row and pick the episode.</li>
+      <li>Press <strong>Run auto-fix now</strong>. Done!</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Where to open the dashboard</h2>
+    <div class="two-col">
+      <div class="mini-card"><h3>On the PC</h3><p><a href="http://127.0.0.1:8788/media">http://127.0.0.1:8788/media</a></p></div>
+      <div class="mini-card"><h3>On the NAS / Tailscale</h3><p><a href="https://ugreen-nas-dns.tailfa3155.ts.net:8444/media">https://ugreen-nas-dns.tailfa3155.ts.net:8444/media</a></p></div>
+    </div>
+    <p class="small center" style="margin-top:18px;">Click any screenshot on this page to open it full size.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 FROM python:3.12-alpine
 
-RUN apk add --no-cache docker-cli docker-cli-compose bash gzip curl
+RUN apk add --no-cache docker-cli docker-cli-compose git bash gzip curl
 
 WORKDIR /app
 COPY requirements.txt .

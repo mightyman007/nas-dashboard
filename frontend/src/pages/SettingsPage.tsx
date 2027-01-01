@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../api/client';
+import { api, getActiveHost } from '../api/client';
 import type { PolicyMode, Settings } from '../api/types';
 import { PolicySelect } from '../components/PolicySelect';
 import { useToast } from '../components/ToastContext';
@@ -86,8 +86,14 @@ function SettingsForm({
 export function SettingsPage(): React.ReactElement {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
-  const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview, refetchInterval: 10000 });
-  const policies = useQuery({ queryKey: ['policies'], queryFn: api.policies });
+  const isAllHost = getActiveHost() === 'all';
+  const overview = useQuery({
+    queryKey: ['overview'],
+    queryFn: api.overview,
+    enabled: !isAllHost,
+    refetchInterval: 10000,
+  });
+  const policies = useQuery({ queryKey: ['policies'], queryFn: api.policies, enabled: !isAllHost });
 
   const saveSettings = useMutation({
     mutationFn: (settings: Settings) => api.saveSettings(settings),
@@ -111,6 +117,22 @@ export function SettingsPage(): React.ReactElement {
 
   const overrides = policies.data?.overrides ?? [];
   const settings = overview.data?.settings;
+
+  if (isAllHost) {
+    return (
+      <div className="page">
+        <div className="page-header">
+          <div>
+            <h1>Policies &amp; Settings</h1>
+            <p className="muted">Automatic update schedule and per-stack / per-container policies.</p>
+          </div>
+        </div>
+        <div className="panel empty-panel">
+          Select <strong>NAS</strong> or <strong>PC</strong> in the Host menu to manage policies and settings.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page">

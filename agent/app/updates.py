@@ -221,6 +221,12 @@ class UpdateChecker:
             state = attrs.get("State") or {}
             labels = it["labels"]
             issue = classify_container(attrs)
+            if issue["code"] in ("restart_loop", "restarting"):
+                try:
+                    recent_logs = self.ops.logs_tail(attrs.get("Id") or it["name"], tail=120, timestamps=False)
+                except Exception:
+                    recent_logs = ""
+                issue = classify_container(attrs, recent_logs=recent_logs)
             containers.append(
                 {
                     "id": (attrs.get("Id") or "")[:12],

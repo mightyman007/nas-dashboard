@@ -1,0 +1,12 @@
+[Unit]
+Description=PC host resource exporter for NAS Dashboard (CPU/RAM/GPU)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/jpeezy/Projects/nas-dashboard/deploy/pc-resources-exporter.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

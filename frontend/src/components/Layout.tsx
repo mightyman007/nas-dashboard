@@ -45,6 +45,15 @@ export function Layout(): React.ReactElement {
   const agents = uiConfig.data?.agents ?? [];
   const activeAgent = agents.find((a) => a.id === activeHost);
   const hostLabel = activeAgent?.label ?? activeHost ?? uiConfig.data?.default_agent ?? 'NAS';
+  const isAllHost = activeHost === 'all';
+  const showMedia = agents.some((a) => a.id === 'pc' || a.label.toLowerCase() === 'pc') ||
+    activeHost === 'pc' || activeAgent?.label?.toLowerCase() === 'pc';
+  const duplicateSummary = useQuery({
+    queryKey: ['mediaDuplicateSummary'],
+    queryFn: api.mediaDuplicatesSummary,
+    enabled: showMedia,
+    refetchInterval: 60000,
+  });
 
   const changeHost = (hostId: string) => {
     setActiveHost(hostId);
@@ -76,10 +85,39 @@ export function Layout(): React.ReactElement {
               <span className="nav-count nav-count-hot">{counts.active_jobs}</span>
             )}
           </NavLink>
+          {showMedia && (
+            <NavLink to="/media" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              <span>Media</span>
+              {duplicateSummary.data?.alert && (
+                <span
+                  className="nav-count nav-count-hot"
+                  title={`${duplicateSummary.data.count} duplicate anime episode(s) to review`}
+                >
+                  {duplicateSummary.data.count}
+                </span>
+              )}
+            </NavLink>
+          )}
           {uiConfig.data?.osu_enabled !== false && (
             <NavLink to="/osu" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
               <span>osu! Backups</span>
             </NavLink>
+          )}
+          <NavLink to="/skills" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+            <span>Skills Sync</span>
+          </NavLink>
+          <NavLink to="/services" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+            <span>Services</span>
+          </NavLink>
+          {uiConfig.data?.grafana_url && (
+            <a
+              href={uiConfig.data.grafana_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-link"
+            >
+              <span>Grafana ↗</span>
+            </a>
           )}
           <NavLink to="/settings" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
             <span>Policies &amp; Settings</span>
@@ -102,13 +140,21 @@ export function Layout(): React.ReactElement {
                 <span>Inactive / created</span>
                 <strong>{counts.inactive ?? 0}</strong>
               </Link>
+              {showMedia && duplicateSummary.data?.alert && (
+                <Link to="/media?tab=duplicates" className="side-stat side-stat-link">
+                  <span>Duplicate episodes</span>
+                  <strong className="text-danger">{duplicateSummary.data.count}</strong>
+                </Link>
+              )}
             </>
           )}
           <div className="agent-line">
             <span className={`dot ${overview.isError ? 'dot-danger' : 'dot-ok'}`} />
             {overview.isError
               ? `${hostLabel} unreachable`
-              : `${hostLabel} agent v${overview.data?.agent.version ?? '…'}`}
+              : isAllHost
+                ? `All hosts · ${Math.max(agents.length - 1, 0)} agents`
+                : `${hostLabel} agent v${overview.data?.agent.version ?? '…'}`}
           </div>
         </div>
       </aside>

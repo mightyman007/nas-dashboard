@@ -146,6 +146,7 @@ export function AttentionPage(): React.ReactElement {
                         {c.name}
                       </Link>
                       <div className="issue-sub">
+                        {c.host_label && <span>{c.host_label}</span>}
                         <span>{c.project}</span>
                         <span className="mono">{containerDisplayVersion(c)}</span>
                         <span>{policyLabel(c.policy.mode)} policy</span>

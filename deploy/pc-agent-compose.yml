@@ -18,16 +18,40 @@ services:
       - ../pc-agent.env
     environment:
       - TZ=America/Los_Angeles
+      - XDG_RUNTIME_DIR=/run/user/1000
+      - DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
       - DASHBOARD_DB=/data/dashboard.db
       - PIPELINE_DIR=/mnt/nas/.pipeline
       - PLEX_URL=http://192.168.0.49:32400
       - IMMICH_DIR=/home/jpeezy/immich
       - IMMICH_API_URL=http://192.168.0.49:2283
+      - RESOURCES_URL=file:///data/resources.json
+      - SHOKO_DB=/home/jpeezy/homelab-media/config/shoko/Shoko.CLI/SQLite/Shoko.db3
+      - SHOKO_API_URL=http://192.168.0.49:8111/api/v3
+      - MEDIA_ANIME_ROOT=/mnt/nas-nfs/hd backup/anime
+      - MEDIA_STAGING_DIR=/mnt/nas-nfs/hd backup/anime/_downloads
+      - MEDIA_UGREEN_ANIME_ROOT=/mnt/ugreen/media/hd backup/anime
+      - MEDIA_DESKTOP_DOWNLOADS_DIR=/mnt/ugreen/media/torrents/completed
+      - QB_URL=http://192.168.0.191:8080
+      - QB_SAVE_PATH=/data/hd backup/anime/_downloads
+      - HOMELAB_ENV_FILE=/home/jpeezy/homelab-media/.env
+      - SKILLS_REPO_DIR=/home/jpeezy/.claude/skills
+      - SKILLS_SYNC_STATUS=/data/skills-sync/status.json
+      - OPENCODE_DIR=/home/jpeezy/.config/opencode
     ports:
       - "192.168.0.49:8787:8787"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /run/user/1000:/run/user/1000
       - ../pc-data:/data
       - /home/jpeezy/homelab-media:/home/jpeezy/homelab-media
+      - /home/jpeezy/homelab-scripts/shoko-prefetch-similar.py:/home/jpeezy/homelab-scripts/shoko-prefetch-similar.py:ro
+      - /home/jpeezy/.cache:/cache:rw
       - /home/jpeezy/immich:/home/jpeezy/immich
       - /mnt/nas:/mnt/nas:ro
+      - /mnt/nas-nfs:/mnt/nas-nfs
+      - /mnt/ugreen/media:/mnt/ugreen/media
+      - /home/jpeezy/.claude/skills:/home/jpeezy/.claude/skills:ro
+      - /home/jpeezy/.config/opencode/plugins:/home/jpeezy/.config/opencode/plugins:ro
+      - /home/jpeezy/.config/opencode/token-usage:/home/jpeezy/.config/opencode/token-usage:ro
+      - /home/jpeezy/.local/share/skills-sync:/data/skills-sync:ro

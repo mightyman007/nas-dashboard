@@ -76,7 +76,7 @@ class DockerOps:
         cmd.append(ref)
         try:
             r = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=30, stderr=subprocess.STDOUT
+                cmd, stdout=subprocess.PIPE, text=True, timeout=30, stderr=subprocess.STDOUT
             )
             return r.stdout or (r.stderr or "")
         except Exception as e:

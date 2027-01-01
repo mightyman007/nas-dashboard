@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, getActiveHost } from '../api/client';
 import type { PolicyMode } from '../api/types';
 import { Badge } from '../components/Badge';
 import { Modal } from '../components/Modal';
@@ -18,6 +18,7 @@ import { ContainerRow } from './OverviewPage';
 
 export function StackPage(): React.ReactElement {
   const { project = '' } = useParams();
+  const isAllHost = getActiveHost() === 'all';
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [confirmUpdate, setConfirmUpdate] = useState(false);
@@ -77,23 +78,27 @@ export function StackPage(): React.ReactElement {
           </p>
         </div>
         <div className="page-actions">
-          <label className="field-inline">
-            Stack policy
-            <PolicySelect
-              value={stackOverride?.mode ?? ''}
-              defaultMode="auto"
-              disabled={setPolicy.isPending}
-              onChange={(mode) => setPolicy.mutate({ scope: 'stack', key: project, mode })}
-            />
-          </label>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={eligibleCount === 0 || updateStack.isPending}
-            onClick={() => setConfirmUpdate(true)}
-          >
-            Update eligible ({eligibleCount})
-          </button>
+          {!isAllHost && (
+            <>
+              <label className="field-inline">
+                Stack policy
+                <PolicySelect
+                  value={stackOverride?.mode ?? ''}
+                  defaultMode="auto"
+                  disabled={setPolicy.isPending}
+                  onChange={(mode) => setPolicy.mutate({ scope: 'stack', key: project, mode })}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={eligibleCount === 0 || updateStack.isPending}
+                onClick={() => setConfirmUpdate(true)}
+              >
+                Update eligible ({eligibleCount})
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -129,18 +134,20 @@ export function StackPage(): React.ReactElement {
                 <div key={c.id} className="stack-container-item">
                   <ContainerRow container={c} />
                   <div className="stack-row-policy">
-                    <PolicySelect
-                      value={
-                        policies.data?.overrides.find(
-                          (o) => o.scope === 'container' && o.key === c.name,
-                        )?.mode ?? ''
-                      }
-                      defaultMode={c.policy.default_mode}
-                      disabled={setPolicy.isPending}
-                      onChange={(mode) =>
-                        setPolicy.mutate({ scope: 'container', key: c.name, mode })
-                      }
-                    />
+                    {!isAllHost && (
+                      <PolicySelect
+                        value={
+                          policies.data?.overrides.find(
+                            (o) => o.scope === 'container' && o.key === c.name,
+                          )?.mode ?? ''
+                        }
+                        defaultMode={c.policy.default_mode}
+                        disabled={setPolicy.isPending}
+                        onChange={(mode) =>
+                          setPolicy.mutate({ scope: 'container', key: c.name, mode })
+                        }
+                      />
+                    )}
                   </div>
                 </div>
               ))}

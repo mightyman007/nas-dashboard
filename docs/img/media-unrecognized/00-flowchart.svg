@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-label="Shoko Unrecognized file cleanup flowchart">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,4 L0,8 z" fill="#475569"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .box { fill: #ffffff; stroke: #64748b; stroke-width: 2; rx: 10; }
+      .decision { fill: #eef2ff; stroke: #4f46e5; stroke-width: 2; rx: 10; }
+      .action { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+      .danger { fill: #fff1f2; stroke: #e11d48; stroke-width: 2; rx: 10; }
+      .done { fill: #fef3c7; stroke: #d97706; stroke-width: 2; rx: 10; }
+      .edge { stroke: #475569; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .label { font: 14px sans-serif; fill: #0f172a; }
+      .small { font: 12px sans-serif; fill: #475569; }
+      .title { font: 20px sans-serif; font-weight: bold; fill: #0f172a; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1120" height="520"/>
+  <text class="title" x="24" y="34">Shoko Unrecognized cleanup — what to press</text>
+
+  <rect class="box" x="24" y="64" width="180" height="58"/>
+  <text class="label" x="114" y="88" text-anchor="middle">Media →</text>
+  <text class="label" x="114" y="107" text-anchor="middle">Unrecognized</text>
+  <line class="edge" x1="204" y1="93" x2="252" y2="93"/>
+
+  <rect class="decision" x="256" y="64" width="190" height="58"/>
+  <text class="label" x="351" y="88" text-anchor="middle">Any "missing on disk"?</text>
+  <text class="small" x="351" y="107" text-anchor="middle">summary badge</text>
+  <line class="edge" x1="446" y1="93" x2="494" y2="93"/>
+  <text class="small" x="470" y="84" text-anchor="middle">Yes</text>
+
+  <rect class="danger" x="498" y="64" width="190" height="58"/>
+  <text class="label" x="593" y="88" text-anchor="middle">Press Purge stale rows</text>
+  <text class="small" x="593" y="107" text-anchor="middle">then confirm</text>
+  <line class="edge" x1="688" y1="93" x2="736" y2="93"/>
+
+  <rect class="decision" x="740" y="64" width="170" height="58"/>
+  <text class="label" x="825" y="88" text-anchor="middle">Any "staging"?</text>
+  <text class="small" x="825" y="107" text-anchor="middle">summary badge</text>
+  <line class="edge" x1="910" y1="93" x2="958" y2="93"/>
+  <text class="small" x="934" y="84" text-anchor="middle">Yes</text>
+
+  <rect class="danger" x="962" y="64" width="134" height="58"/>
+  <text class="label" x="1029" y="88" text-anchor="middle">Ignore staging</text>
+  <text class="small" x="1029" y="107" text-anchor="middle">then confirm</text>
+
+  <path class="edge" d="M1029 122 L1029 160 L114 160 L114 196"/>
+  <text class="small" x="1029" y="147" text-anchor="middle">done</text>
+
+  <path class="edge" d="M351 122 L351 196"/>
+  <text class="small" x="365" y="184">No</text>
+
+  <rect class="decision" x="256" y="200" width="190" height="62"/>
+  <text class="label" x="351" y="225" text-anchor="middle">Any "library" files</text>
+  <text class="label" x="351" y="245" text-anchor="middle">still unmatched?</text>
+  <line class="edge" x1="446" y1="231" x2="494" y2="231"/>
+  <text class="small" x="470" y="222" text-anchor="middle">Yes</text>
+
+  <rect class="action" x="498" y="200" width="190" height="62"/>
+  <text class="label" x="593" y="223" text-anchor="middle">Link to episode</text>
+  <text class="small" x="593" y="243" text-anchor="middle">on the row</text>
+
+  <line class="edge" x1="688" y1="231" x2="736" y2="231"/>
+
+  <rect class="action" x="740" y="200" width="170" height="62"/>
+  <text class="label" x="825" y="223" text-anchor="middle">Search series</text>
+  <text class="small" x="825" y="243" text-anchor="middle">and pick one</text>
+
+  <line class="edge" x1="910" y1="231" x2="958" y2="231"/>
+
+  <rect class="action" x="962" y="200" width="134" height="62"/>
+  <text class="label" x="1029" y="223" text-anchor="middle">Pick episode</text>
+  <text class="small" x="1029" y="243" text-anchor="middle">and confirm</text>
+
+  <path class="edge" d="M1029 262 L1029 320 L593 320 L593 356"/>
+
+  <path class="edge" d="M351 262 L351 320 L505 320"/>
+  <text class="small" x="365" y="308">No</text>
+
+  <rect class="done" x="430" y="360" width="250" height="58"/>
+  <text class="label" x="555" y="384" text-anchor="middle">Clean — optionally press</text>
+  <text class="label" x="555" y="404" text-anchor="middle">Run auto-fix now</text>
+
+  <text class="small" x="24" y="470">Notes: staging files are safe to ignore. Purge only removes rows whose file is gone from disk.</text>
+  <text class="small" x="24" y="492">Link to episode is only for real library files that need a manual Shoko match.</text>
+</svg>

@@ -24,6 +24,11 @@ frontend/       React/TypeScript/Vite UI + tests
 deploy/         NAS compose file, systemd unit template
 ```
 
+**Guides**
+
+- [Shoko Unrecognized Files — Picture Guide](docs/index.html) (open in a browser: diagrams + annotated screenshots)
+- [Shoko Unrecognized Files — Markdown Tutorial](docs/media-unrecognized-tutorial.md)
+
 ## NAS-hosted UI (always-on)
 
 The always-on UI runs as the `ui` service in the NAS compose project

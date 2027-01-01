@@ -5,9 +5,12 @@ import { Layout } from './components/Layout';
 import { ContainerDetailPage } from './pages/ContainerDetailPage';
 import { AttentionPage } from './pages/AttentionPage';
 import { JobsPage } from './pages/JobsPage';
+import { MediaPage } from './pages/MediaPage';
 import { OsuBackupPage } from './pages/OsuBackupPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { ServicesPage } from './pages/ServicesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SkillsPage } from './pages/SkillsPage';
 import { StackPage } from './pages/StackPage';
 
 function OsuRoute(): React.ReactElement {
@@ -31,7 +34,10 @@ export function App(): React.ReactElement {
         <Route path="/containers/:id" element={<ContainerDetailPage />} />
         <Route path="/attention" element={<AttentionPage />} />
         <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/media" element={<MediaPage />} />
         <Route path="/osu" element={<OsuRoute />} />
+        <Route path="/skills" element={<SkillsPage />} />
+        <Route path="/services" element={<ServicesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<OverviewPage />} />
       </Route>

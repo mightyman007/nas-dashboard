@@ -1,6 +1,43 @@
 from __future__ import annotations
 
+import re
+from datetime import datetime, timezone
 from typing import Any
+
+RESTART_LOOP_MIN_COUNT = 3
+RESTART_LOOP_WINDOW_SECONDS = 900
+DB_LOCK_RE = re.compile(
+    r"(file is locked|database may be already in use|database\.mv\.db)",
+    re.I,
+)
+
+
+def _docker_time(value: str | None) -> datetime | None:
+    """Parse a Docker RFC3339 timestamp (including nanosecond precision)."""
+    if not value:
+        return None
+    s = str(value).strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    if "." in s:
+        head, rest = s.split(".", 1)
+        m = re.match(r"(\d+)(.*)", rest)
+        if m:
+            s = f"{head}.{m.group(1)[:6].ljust(6, '0')}{m.group(2)}"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _uptime_seconds(state: dict[str, Any]) -> float | None:
+    started = _docker_time(state.get("StartedAt"))
+    if not started:
+        return None
+    return max(0.0, (datetime.now(timezone.utc) - started).total_seconds())
 
 
 def _issue(
@@ -23,7 +60,7 @@ def _issue(
     }
 
 
-def classify_container(attrs: dict[str, Any]) -> dict[str, Any]:
+def classify_container(attrs: dict[str, Any], recent_logs: str = "") -> dict[str, Any]:
     """Classify a container's runtime condition into ok / info / problem.
 
     Intentionally dormant one-shot/toolbox containers (state=created or clean
@@ -44,6 +81,8 @@ def classify_container(attrs: dict[str, Any]) -> dict[str, Any]:
     if health_log:
         last_health_output = (health_log[-1].get("Output") or "").strip()
 
+    uptime = _uptime_seconds(state)
+
     if status == "running":
         if health == "unhealthy":
             detail = last_health_output or "Docker health check is reporting unhealthy."
@@ -53,6 +92,35 @@ def classify_container(attrs: dict[str, Any]) -> dict[str, Any]:
                 "Health check is failing",
                 detail,
                 ["view_logs", "diagnostics", "restart"],
+            )
+        if (
+            restart_count >= RESTART_LOOP_MIN_COUNT
+            and uptime is not None
+            and uptime <= RESTART_LOOP_WINDOW_SECONDS
+        ):
+            detail = (
+                f"Container has restarted {restart_count} times and has only stayed up "
+                f"{int(uptime)}s. Repeated restarts usually mean a locked database, "
+                "missing volume, or bad configuration. Open the logs or diagnostics "
+                "for the failing restart."
+            )
+            summary = "Container is restarting repeatedly"
+            actions = ["view_logs", "diagnostics", "restart"]
+            if DB_LOCK_RE.search(recent_logs or ""):
+                summary = "Database locked — container is restarting repeatedly"
+                detail = (
+                    f"Container has restarted {restart_count} times and has only stayed up "
+                    f"{int(uptime)}s. Logs show the database file is locked — likely a stale "
+                    "NFS lock on its data volume. Move the database to local disk or clear "
+                    "the NFS lock, then restart."
+                )
+                actions = ["view_logs", "diagnostics"]
+            return _issue(
+                "problem",
+                "restart_loop",
+                summary,
+                detail,
+                actions,
             )
         if health == "starting":
             return _issue(
@@ -72,12 +140,21 @@ def classify_container(attrs: dict[str, Any]) -> dict[str, Any]:
 
     if status == "restarting":
         detail = f"Restart count: {restart_count}." + (f" Last error: {error}" if error else "")
+        summary = "Container is restarting repeatedly"
+        actions = ["view_logs", "diagnostics", "restart"]
+        if DB_LOCK_RE.search(recent_logs or ""):
+            summary = "Database locked — container is restarting repeatedly"
+            detail += (
+                " Logs show the database file is locked — likely a stale NFS lock on "
+                "its data volume."
+            )
+            actions = ["view_logs", "diagnostics"]
         return _issue(
             "problem",
             "restarting",
-            "Container is restarting repeatedly",
+            summary,
             detail.strip(),
-            ["view_logs", "diagnostics", "restart"],
+            actions,
         )
     if status in ("dead", "removing"):
         return _issue(

@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
-import type { ContainerSummary } from '../api/types';
+import { api, getActiveHost } from '../api/client';
+import type { ContainerSummary, HostResources } from '../api/types';
 import { Badge } from '../components/Badge';
+import { ServiceStatusStrip } from '../components/ServiceStatus';
 import {
   containerDisplayVersion,
   containerStatusLabel,
   containerStatusTone,
+  formatBytes,
   policyLabel,
   shortDigest,
   updateBadgeLabel,
@@ -29,6 +31,7 @@ export function ContainerRow({ container }: ContainerRowProps): React.ReactEleme
         </div>
       </div>
       <div className="container-badges">
+        {container.host_label && <Badge tone="muted">{container.host_label}</Badge>}
         <Badge tone={containerStatusTone(container)}>{containerStatusLabel(container)}</Badge>
         <Badge tone={updateBadgeTone(update)}>{updateBadgeLabel(update)}</Badge>
         <Badge tone="muted">{policyLabel(container.policy.mode)}</Badge>
@@ -47,7 +50,210 @@ export function ContainerRow({ container }: ContainerRowProps): React.ReactEleme
   );
 }
 
+function metricTone(percent: number): string {
+  if (percent >= 90) return 'resource-danger';
+  if (percent >= 75) return 'resource-warn';
+  return 'resource-ok';
+}
+
+function ResourceBar({ percent }: { percent: number }): React.ReactElement {
+  const clamped = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="resource-bar">
+      <div
+        className={`resource-bar-fill ${metricTone(clamped)}`}
+        style={{ width: `${clamped}%` }}
+      />
+    </div>
+  );
+}
+
+function ResourceCard({ host }: { host: HostResources }): React.ReactElement {
+  const cpu = host.cpu;
+  const memory = host.memory;
+  const gpus = host.gpus ?? [];
+  return (
+    <div className="panel resource-card">
+      <div className="resource-card-header">
+        <div>
+          <strong>{host.label}</strong>
+          {host.hostname && <span className="muted small"> · {host.hostname}</span>}
+        </div>
+        <span className={`dot ${host.reachable ? 'dot-ok' : 'dot-danger'}`} />
+      </div>
+      {!host.reachable ? (
+        <p className="muted small">Agent unreachable{host.error ? `: ${host.error}` : ''}</p>
+      ) : (
+        <>
+          <div className="resource-row">
+            <div className="resource-row-top">
+              <span className="resource-label">CPU</span>
+              <span className="resource-value">{cpu ? `${cpu.percent.toFixed(1)}%` : '—'}</span>
+            </div>
+            <ResourceBar percent={cpu?.percent ?? 0} />
+            <div className="resource-sub">
+              {cpu ? `${cpu.cores} cores` : ''}
+              {cpu?.load?.length ? ` · load ${cpu.load.join(' / ')}` : ''}
+            </div>
+          </div>
+
+          <div className="resource-row">
+            <div className="resource-row-top">
+              <span className="resource-label">RAM</span>
+              <span className="resource-value">{memory ? `${memory.percent.toFixed(1)}%` : '—'}</span>
+            </div>
+            <ResourceBar percent={memory?.percent ?? 0} />
+            <div className="resource-sub">
+              {memory
+                ? `${formatBytes(memory.used_bytes)} / ${formatBytes(memory.total_bytes)}`
+                : ''}
+            </div>
+          </div>
+
+          <div className="resource-row">
+            {gpus.length > 0 ? (
+              gpus.map((gpu) => (
+                <div key={gpu.index} className="resource-gpu">
+                  <div className="resource-row">
+                    <div className="resource-row-top">
+                      <span className="resource-label">GPU{gpus.length > 1 ? ` ${gpu.index}` : ''}</span>
+                      <span className="resource-value">
+                        {gpu.utilization_percent != null
+                          ? `${gpu.utilization_percent.toFixed(1)}%`
+                          : '—'}
+                      </span>
+                    </div>
+                    <ResourceBar percent={gpu.utilization_percent ?? 0} />
+                    <div className="resource-sub">
+                      <span>{gpu.name}</span>
+                      {gpu.temperature_c != null && <span> · {gpu.temperature_c.toFixed(0)}°C</span>}
+                      {gpu.power_w != null && <span> · {gpu.power_w.toFixed(0)}W</span>}
+                    </div>
+                  </div>
+                  {gpu.memory_used_bytes != null && gpu.memory_total_bytes != null && (
+                    <div className="resource-row">
+                      <div className="resource-row-top">
+                        <span className="resource-label">VRAM{gpus.length > 1 ? ` ${gpu.index}` : ''}</span>
+                        <span className="resource-value">
+                          {gpu.memory_percent != null
+                            ? `${gpu.memory_percent.toFixed(1)}%`
+                            : '—'}
+                        </span>
+                      </div>
+                      <ResourceBar percent={gpu.memory_percent ?? 0} />
+                      <div className="resource-sub">
+                        {formatBytes(gpu.memory_used_bytes)} / {formatBytes(gpu.memory_total_bytes)} used
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="resource-row-top">
+                  <span className="resource-label">GPU</span>
+                  <span className="resource-value muted">N/A</span>
+                </div>
+                <div className="resource-sub">
+                  {host.gpu_error || 'No GPU metrics available on this host'}
+                </div>
+              </>
+            )}
+          </div>
+
+          {host.processes && host.processes.length > 0 && (
+            <div className="resource-consumers">
+              <div className="resource-label">Host processes</div>
+              <ul className="resource-consumer-list">
+                {host.processes.map((proc) => (
+                  <li key={proc.id} className="resource-consumer-item">
+                    <div className="resource-consumer-body">
+                      <div className="resource-consumer-name">
+                        {proc.name}{' '}
+                        <Badge tone={proc.running ? 'ok' : 'muted'}>
+                          {proc.running ? 'running' : 'stopped'}
+                        </Badge>
+                      </div>
+                      {proc.detail && <div className="resource-sub">{proc.detail}</div>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="resource-consumers">
+            <div className="resource-label">Top 3 consumers</div>
+            {host.top_consumers && host.top_consumers.length > 0 ? (
+              <ol className="resource-consumer-list">
+                {host.top_consumers.map((consumer, index) => {
+                  const consumerId =
+                    getActiveHost() === 'all' ? `${host.id}:${consumer.id}` : consumer.id;
+                  return (
+                    <li key={consumer.id || consumer.name} className="resource-consumer-item">
+                      <span className="resource-consumer-rank">{index + 1}</span>
+                      <div className="resource-consumer-body">
+                        <Link to={`/containers/${encodeURIComponent(consumerId)}`} className="resource-consumer-name">
+                          {consumer.name}
+                        </Link>
+                        <div className="resource-sub">
+                          CPU {consumer.cpu_percent.toFixed(1)}% · RAM{' '}
+                          {formatBytes(consumer.memory_bytes)} ({consumer.memory_percent.toFixed(1)}%)
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <div className="resource-sub">
+                {host.top_consumers ? 'No container stats available' : 'Consumer stats unavailable'}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ResourceSection(): React.ReactElement | null {
+  const resources = useQuery({
+    queryKey: ['resources'],
+    queryFn: api.resources,
+    refetchInterval: 2000,
+  });
+  if (resources.isError) {
+    return (
+      <div className="error-banner">
+        Failed to load host resources: {(resources.error as Error).message}
+      </div>
+    );
+  }
+  if (!resources.data) {
+    return null;
+  }
+  return (
+    <section className="resource-section">
+      <div className="resource-section-header">
+        <h2>Host resources</h2>
+        <span className="muted small">live · refreshes every 2s</span>
+      </div>
+      <div className="resource-grid">
+        {resources.data.hosts.map((host) => (
+          <ResourceCard key={host.id} host={host} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function OverviewPage(): React.ReactElement {
+  const duplicateSummary = useQuery({
+    queryKey: ['mediaDuplicateSummary'],
+    queryFn: api.mediaDuplicatesSummary,
+    refetchInterval: 60000,
+  });
   const overview = useQuery({
     queryKey: ['overview'],
     queryFn: api.overview,
@@ -61,9 +267,13 @@ export function OverviewPage(): React.ReactElement {
       <div className="page-header">
         <div>
           <h1>Overview</h1>
-          <p className="muted">All Docker containers on jpeezy-nas, grouped by compose stack.</p>
+          <p className="muted">All Docker containers across monitored hosts, grouped by compose stack.</p>
         </div>
       </div>
+
+      <ResourceSection />
+
+      <ServiceStatusStrip />
 
       {overview.isLoading && <div className="panel empty-panel">Loading dashboard data…</div>}
       {overview.isError && (
@@ -109,6 +319,15 @@ export function OverviewPage(): React.ReactElement {
               tone={(data.counts.active_jobs ?? 0) > 0 ? 'warn' : 'muted'}
               to="/jobs"
             />
+            {duplicateSummary.data?.alert && (
+              <MetricCard
+                label="Duplicate anime episodes"
+                value={duplicateSummary.data.count}
+                detail={`${formatBytes(duplicateSummary.data.total_bytes)} · review & remove`}
+                tone="danger"
+                to="/media?tab=duplicates"
+              />
+            )}
           </section>
 
           {data.last_error && <div className="error-banner">Last check error: {data.last_error}</div>}
@@ -122,6 +341,13 @@ export function OverviewPage(): React.ReactElement {
             <div className="info-banner">
               {(data.counts.inactive ?? 0)} inactive / created container(s) are not errors —{' '}
               <Link to="/attention?filter=inactive">view explanation</Link>
+            </div>
+          )}
+          {duplicateSummary.data?.alert && (
+            <div className="info-banner">
+              {duplicateSummary.data.count} duplicate anime episode(s) ({formatBytes(duplicateSummary.data.total_bytes)})
+              are ready for review. Nothing is deleted automatically.{' '}
+              <Link to="/media?tab=duplicates">Review &amp; remove duplicates →</Link>
             </div>
           )}
           {data.active_jobs.length > 0 && (
