@@ -33,6 +33,8 @@ vi.mock('../api/client', () => ({
     mediaAutoApproveRun: vi.fn(),
     mediaAutoApproveReset: vi.fn(),
     mediaUnrecognizedFix: vi.fn(),
+    mediaUnrecognized: vi.fn(),
+    mediaFixEverything: vi.fn(),
   },
 }));
 
@@ -190,6 +192,7 @@ describe('MediaPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.mediaStatus).mockResolvedValue(status);
+    vi.mocked(api.mediaUnrecognized).mockResolvedValue({ total: 0, total_bytes: 0, items: [] });
     vi.mocked(api.mediaDuplicates).mockResolvedValue({ duplicates: [duplicate], total: 1 });
     vi.mocked(api.mediaVfsHealth).mockResolvedValue(vfsHealth);
     vi.mocked(api.mediaReleaseFolders).mockResolvedValue({
@@ -286,8 +289,8 @@ describe('MediaPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run auto-approval check now' }));
     await waitFor(() => expect(api.mediaAutoApproveRun).toHaveBeenCalled());
     expect(await screen.findByText('Auto-fix unrecognized status')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Run auto-fix now' }));
-    await waitFor(() => expect(api.mediaUnrecognizedFix).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Open Unrecognized tab → Fix everything now' }));
+    expect(await screen.findByRole('tab', { name: 'Unrecognized', selected: true })).toBeTruthy();
   });
 
   test('should track Shoko VFS health and queue clean rebuild', async () => {

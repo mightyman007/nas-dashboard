@@ -33,6 +33,7 @@ import type {
   MediaUnrecognizedItem,
   MediaUnrecognizedSeries,
   MediaUnrecognizedEpisode,
+  MediaFixEverythingResponse,
 } from './types';
 
 const HOST_STORAGE_KEY = 'nas-dashboard-host';
@@ -206,6 +207,12 @@ export const api = {
     request<MediaAutoApproveStatus>('/api/media/auto-approve/reset', { method: 'POST' }, 'pc'),
   mediaUnrecognizedFix: () =>
     request<Record<string, unknown>>('/api/media/unrecognized/fix', { method: 'POST' }, 'pc'),
+  mediaFixEverything: (dryRun: boolean) =>
+    request<MediaFixEverythingResponse>(
+      '/api/media/unrecognized/fix-everything',
+      { method: 'POST', body: JSON.stringify({ dry_run: dryRun }) },
+      'pc',
+    ),
   mediaUnrecognized: () =>
     request<MediaUnrecognizedList>('/api/media/unrecognized', undefined, 'pc'),
   mediaUnrecognizedIgnore: (fileId: number) =>

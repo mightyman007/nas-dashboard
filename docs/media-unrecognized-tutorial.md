@@ -21,7 +21,7 @@ anime episode. Most of the time the file is one of these:
 | `staging` badge | File is still in `_staging` from a download | **Ignore staging** (or **Ignore** on that row) |
 | `missing on disk` badge | Shoko still has a row for a file that was moved/deleted | **Purge stale rows** |
 | `library` file that needs a manual match | File is in the library, but Shoko could not auto-map it | **Link to episode** |
-| Normal auto-fixable files | Shoko can link them safely | **Run auto-fix now** |
+| Anything else / normal auto-fixable files | Shoko can fix it automatically | **Fix everything now** |
 
 The summary line at the top always tells you what you are dealing with:
 
@@ -53,7 +53,7 @@ flowchart TD
     L --> M[Pick episode]
     M --> N[Confirm: Link to selected episode]
     N --> B
-    I -- No --> O[Clean! Run auto-fix now if you want]
+    I -- No --> O[Clean! Press Fix everything now to do it all]
 ```
 
 ---
@@ -78,7 +78,27 @@ The summary badges tell you exactly what each row is:
 - **missing on disk** — the file was moved or deleted, but Shoko still has a row
 - **ignored** — already marked ignored in Shoko
 
-### 3. Purge rows whose files are gone
+### 3. The easy way: press **Fix everything now**
+
+Press the blue **Fix everything now** button in the red box.
+
+![Fix everything now button outlined](img/media-unrecognized/12-fix-everything-button.png)
+
+A preview window shows what it is about to do (purge stale rows, ignore staging files, link
+safe library files, clean duplicates). Press **Apply fix** to confirm. Shoko is backed up
+first.
+
+When it finishes, a **Last Fix everything report** appears. It shows the counts, any notes
+about problems, and buttons to download the report as JSON or Markdown.
+
+![Fix everything report](img/media-unrecognized/13-fix-everything-report.png)
+
+Read the notes if there are warnings or errors. A yellow **warn** or red **error** tells you
+what needs a manual look.
+
+### Manual steps (only if you want to do it one button at a time)
+
+#### 4. Purge rows whose files are gone
 
 If the summary says `N missing on disk`, press **Purge stale rows (N)**.
 
@@ -91,7 +111,7 @@ from disk are removed.
 
 > If the button is greyed out, there are no missing-on-disk rows to purge. That is normal.
 
-### 4. Ignore the staging noise
+#### 5. Ignore the staging noise
 
 If the summary says `N staging`, press **Ignore staging (N)**. This marks all staging files
 as ignored in Shoko. Files stay on disk and Plex is not touched.
@@ -104,7 +124,7 @@ Confirm the dialog:
 
 To ignore just one file instead, press **Ignore** on that row.
 
-### 5. Link a library file to an episode
+#### 6. Link a library file to an episode
 
 Use this only for real library files that Shoko could not map automatically (for example,
 split-season numbering where a `S01E54` file belongs to a later Shoko series).
@@ -125,17 +145,13 @@ Then pick the episode and press **Link to selected episode**.
 
 ![Episode list in the link modal](img/media-unrecognized/10-link-episodes.png)
 
-### 6. Finish with “Run auto-fix now” (optional)
-
-After purging/ignoring/linking, press **Run auto-fix now** to let the safe auto-fix pass run
-again. It links obvious matches and handles duplicate cleanup. It intentionally skips
-`_staging` files.
-
-### 7. Check the result
+#### 7. Check the result
 
 The summary line should be clean (or only contain files you are intentionally leaving alone).
 If anything is left, it will normally be a library file that needs another manual **Link to
 episode**.
+
+
 
 ---
 
@@ -143,10 +159,9 @@ episode**.
 
 If the list is huge, the fastest sequence is:
 
-1. **Purge stale rows** if any are marked `missing on disk`.
-2. **Ignore staging** for everything under `_staging`.
-3. Check the remaining **library** files one by one with **Link to episode**.
-4. Press **Run auto-fix now** once at the end.
+1. Click **Fix everything now** → **Apply fix**.
+2. Read the **Last Fix everything report** and download it if you want to keep it.
+3. If anything is still left, use **Purge stale rows**, **Ignore staging**, or **Link to episode** by hand.
 
 That turns a large cleanup into three button presses plus any real manual links.
 
@@ -162,7 +177,7 @@ That turns a large cleanup into three button presses plus any real manual links.
   Library files with mixed numbering may belong to a different Shoko series than the folder
   name suggests.
 - **The list keeps growing**: new downloads land in `_staging` first. Ignore staging after a
-  batch, or run **Run auto-fix now** after the downloads finish.
+  batch, or press **Fix everything now** after the downloads finish.
 
 ---
 

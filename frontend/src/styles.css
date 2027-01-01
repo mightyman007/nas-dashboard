@@ -1445,6 +1445,58 @@ h3 {
   min-width: 0;
 }
 
+.fix-report-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fix-report-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fix-report-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+
+.fix-note-level {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.fix-note-level-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.fix-note-level-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.fix-note-level-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 .media-card-head {
   display: flex;
   justify-content: space-between;

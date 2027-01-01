@@ -495,6 +495,17 @@ def create_app(
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
 
+    @app.post("/api/media/unrecognized/fix-everything")
+    def media_unrecognized_fix_everything(
+        body: dict[str, Any] | None = None,
+        _: None = Depends(require_auth),
+    ) -> dict[str, Any]:
+        try:
+            dry_run = bool((body or {}).get("dry_run", True))
+            return media.fix_everything(dry_run=dry_run)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
     @app.get("/api/media/unrecognized")
     def media_unrecognized(_: None = Depends(require_auth)) -> dict[str, Any]:
         try:

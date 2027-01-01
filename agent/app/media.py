@@ -2408,9 +2408,16 @@ class MediaService:
             "ignore_extras": bool(settings.get("auto_fix_ignore_extras")),
             "last_run": state.get("last_run"),
             "last_summary": state.get("last_summary") or {},
+            "last_report": state.get("last_report") or None,
         }
 
-    def poll_unrecognized_fixes(self, force: bool = False) -> dict[str, Any]:
+    def poll_unrecognized_fixes(
+        self,
+        force: bool = False,
+        *,
+        dry_run_override: bool | None = None,
+        force_enabled: bool = False,
+    ) -> dict[str, Any]:
         """Auto-link safe unrecognized files, ignore extras, and resolve duplicates by audio/quality."""
         settings = self.store.get_media_settings()
         summary: dict[str, Any] = {
@@ -2421,13 +2428,17 @@ class MediaService:
             "duplicates_removed": 0,
             "duplicates_flagged": 0,
         }
-        if not settings.get("auto_fix_unrecognized"):
+        if not force_enabled and not settings.get("auto_fix_unrecognized"):
             return summary
         now = time.time()
         if not force and now - self._last_auto_fix_poll < 300:
             return {**summary, "throttled": True}
         self._last_auto_fix_poll = now
-        dry_run = bool(settings.get("auto_fix_dry_run"))
+        dry_run = (
+            bool(settings.get("auto_fix_dry_run"))
+            if dry_run_override is None
+            else bool(dry_run_override)
+        )
         keep_english = bool(settings.get("auto_fix_keep_english_audio"))
         delete_dups = bool(settings.get("auto_fix_delete_duplicates"))
         ignore_extras = bool(settings.get("auto_fix_ignore_extras"))
@@ -2558,6 +2569,24 @@ class MediaService:
                 and not path.startswith(("_downloads/", "_staging/", "!ShokoRelayVFS/", "!ShokoRelayVFS"))
             }
             if len(files) < 2:
+                continue
+            path_episode_keys = set()
+            for _fid, _path in files.items():
+                _etype, _key, _number = parse_episode(_path.rsplit("/", 1)[-1])
+                if _key:
+                    path_episode_keys.add(_key)
+            if len(path_episode_keys) > 1:
+                dup_flagged.append(
+                    f"{g['series_title']} ep {num}: path episode numbers disagree "
+                    f"({', '.join(sorted(path_episode_keys))}); kept both"
+                )
+                summary["duplicates_flagged"] += 1
+                self._log(
+                    "warn",
+                    "auto_fix_duplicate_flagged",
+                    f"Duplicate kept (ambiguous numbering) for {g['series_title']} ep {num}: "
+                    f"{', '.join(sorted(path_episode_keys))}",
+                )
                 continue
             entries = []
             for fid, path in files.items():
@@ -2788,6 +2817,171 @@ class MediaService:
         if not dry_run:
             self.store.set_auto_fix_state({"last_run": now, "last_summary": summary})
         return summary
+
+    def fix_everything(self, dry_run: bool = True) -> dict[str, Any]:
+        """Run the full unrecognized-file cleanup pipeline with a preview mode.
+
+        Order: purge rows whose files are gone -> ignore staging files -> normal safe auto-fix
+        (library links, extras, duplicate cleanup). Returns structured notes for the UI report.
+        """
+        started_at = time.time()
+        settings = self.store.get_media_settings()
+        items = self.unrecognized_files().get("items") or []
+        missing = [i for i in items if not i.get("exists")]
+        staging = [i for i in items if i.get("is_staging") and i.get("exists")]
+
+        # Capture the existing auto-fix's dry-run decisions without writing log noise.
+        preview_notes: list[dict[str, Any]] = []
+
+        def _capture(level: str, action: str, message: str, target: str = "", detail: Any = None) -> None:
+            preview_notes.append({
+                "level": level,
+                "action": action,
+                "message": message,
+                "target": target,
+            })
+
+        original_log = self._log
+        self._log = _capture  # type: ignore[method-assign]
+        try:
+            preview = self.poll_unrecognized_fixes(
+                force=True, dry_run_override=True, force_enabled=True
+            )
+        finally:
+            self._log = original_log  # type: ignore[method-assign]
+
+        ignored_extras_preview = int(preview.get("ignored", 0) or 0)
+        summary: dict[str, Any] = {
+            "enabled": bool(settings.get("auto_fix_unrecognized")),
+            "dry_run": bool(dry_run),
+            "purged_missing": len(missing),
+            "ignored_staging": len(staging),
+            "ignored_extras": ignored_extras_preview,
+            "ignored": ignored_extras_preview + len(staging),
+            "linked": int(preview.get("linked", 0) or 0),
+            "duplicates_removed": int(preview.get("duplicates_removed", 0) or 0),
+            "duplicates_flagged": int(preview.get("duplicates_flagged", 0) or 0),
+            "purge_errors": 0,
+            "staging_ignore_errors": 0,
+        }
+        preview_report_notes: list[dict[str, Any]] = []
+        if missing:
+            preview_report_notes.append({
+                "level": "info",
+                "action": "would_purge_missing",
+                "message": f"Purge {len(missing)} stale row(s) whose file is missing from disk",
+            })
+        if staging:
+            preview_report_notes.append({
+                "level": "info",
+                "action": "would_ignore_staging",
+                "message": f"Ignore {len(staging)} staging file(s)",
+            })
+        for note in preview_notes:
+            if note["action"].startswith(("auto_fix_would_", "auto_fix_duplicate_flagged")):
+                preview_report_notes.append(note)
+
+        if dry_run:
+            report = {
+                "run_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "dry_run": True,
+                "summary": summary,
+                "notes": preview_report_notes,
+                "issue_count": sum(1 for n in preview_report_notes if n.get("level") == "error"),
+            }
+            return {"dry_run": True, "summary": summary, "notes": preview_report_notes, "report": report}
+
+        # Apply: purge stale rows, ignore staging files, then run the normal auto-fix.
+        purge = self.unrecognized_purge_missing(dry_run=False)
+        purged = len(purge.get("removed", []))
+        purge_errors = purge.get("errors", []) or []
+
+        ignored_staging = 0
+        staging_errors: list[dict[str, Any]] = []
+        for item in staging:
+            try:
+                self._shoko_json_request("PUT", f"/File/{item['id']}/Ignore?value=true")
+                ignored_staging += 1
+            except Exception as e:
+                staging_errors.append({"id": item["id"], "path": item["path"], "error": str(e)})
+        self._log(
+            "info" if not staging_errors else "warn",
+            "fix_everything_ignored_staging",
+            f"Ignored {ignored_staging} staging file(s), {len(staging_errors)} error(s)",
+            detail={"ignored": ignored_staging, "errors": staging_errors[:20]},
+        )
+
+        fix = self.poll_unrecognized_fixes(force=True, force_enabled=True)
+
+        summary.update({
+            "dry_run": False,
+            "purged_missing": purged,
+            "ignored_staging": ignored_staging,
+            "ignored_extras": int(fix.get("ignored", 0) or 0),
+            "ignored": int(fix.get("ignored", 0) or 0) + ignored_staging,
+            "linked": int(fix.get("linked", 0) or 0),
+            "duplicates_removed": int(fix.get("duplicates_removed", 0) or 0),
+            "duplicates_flagged": int(fix.get("duplicates_flagged", 0) or 0),
+            "purge_errors": len(purge_errors),
+            "staging_ignore_errors": len(staging_errors),
+        })
+        pre_summary_logs = [
+            log for log in self.store.list_media_logs(limit=2000)
+            if float(log.get("ts") or 0) >= started_at
+            and str(log.get("action") or "").startswith(
+                ("auto_fix_", "fix_everything_", "unrecognized_purge")
+            )
+            and str(log.get("action") or "") != "fix_everything_summary"
+        ]
+        total_errors = sum(1 for n in pre_summary_logs if n.get("level") == "error")
+        self._log(
+            "info" if total_errors == 0 else "warn",
+            "fix_everything_summary",
+            f"Fix everything: purged {purged} stale, ignored {ignored_staging} staging, "
+            f"linked {summary['linked']}, removed {summary['duplicates_removed']} duplicates, "
+            f"flagged {summary['duplicates_flagged']}, errors {total_errors}",
+            detail={
+                "purged_missing": purged,
+                "ignored_staging": ignored_staging,
+                "linked": summary["linked"],
+                "duplicates_removed": summary["duplicates_removed"],
+                "duplicates_flagged": summary["duplicates_flagged"],
+                "purge_errors": purge_errors[:20],
+                "staging_ignore_errors": staging_errors[:20],
+            },
+        )
+        run_logs = [
+            log for log in reversed(self.store.list_media_logs(limit=2000))
+            if float(log.get("ts") or 0) >= started_at
+            and str(log.get("action") or "").startswith(
+                ("auto_fix_", "fix_everything_", "unrecognized_purge")
+            )
+        ]
+        notes = [
+            {
+                "ts": log.get("ts"),
+                "level": log.get("level"),
+                "action": log.get("action"),
+                "target": log.get("target") or "",
+                "message": log.get("message") or "",
+                "detail": log.get("detail"),
+            }
+            for log in run_logs
+        ]
+        issue_count = sum(1 for n in notes if n.get("level") == "error")
+        report = {
+            "run_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "dry_run": False,
+            "summary": summary,
+            "notes": notes,
+            "issue_count": issue_count,
+        }
+        self.store.set_auto_fix_state({
+            "last_run": started_at,
+            "last_summary": summary,
+            "last_report": report,
+        })
+        return {"dry_run": False, "summary": summary, "notes": notes, "report": report}
 
     # ----- Desktop qBittorrent completed-folder import -----
     def _desktop_catalog(self, con: sqlite3.Connection) -> dict[str, Any]:

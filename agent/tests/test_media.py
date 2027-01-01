@@ -1382,3 +1382,52 @@ def test_unrecognized_files_reports_staging_library_and_missing(tmp_path, monkey
     first, second = result["items"]
     assert first["is_staging"] is True and first["exists"] is True
     assert second["is_staging"] is False and second["exists"] is False
+
+
+def test_fix_everything_previews_then_purges_ignores_and_reports(tmp_path, monkeypatch):
+    store = Store(":memory:")
+    service = MediaService(
+        store,
+        shoko_db=str(tmp_path / "shoko.db3"),
+        library_root=str(tmp_path),
+        staging_dir=str(tmp_path / "_staging"),
+    )
+    items = [
+        {"id": 1, "path": "Missing/Season 01/E01.mkv", "folder": "Missing", "is_staging": False, "exists": False, "ignored": False, "size": 10},
+        {"id": 2, "path": "_staging/downloads/E01.mkv", "folder": "_staging", "is_staging": True, "exists": True, "ignored": False, "size": 20},
+        {"id": 3, "path": "Library/Season 01/E01.mkv", "folder": "Library", "is_staging": False, "exists": True, "ignored": False, "size": 30},
+    ]
+    monkeypatch.setattr(service, "unrecognized_files", lambda: {"total": 3, "total_bytes": 60, "items": items})
+    calls: list[tuple[str, str, object]] = []
+
+    def fake_request(method, path, body=None):
+        calls.append((method, path, body))
+        return {}
+
+    monkeypatch.setattr(service, "_shoko_json_request", fake_request)
+    monkeypatch.setattr(service, "backup_shoko_db", lambda: tmp_path / "shoko.bak")
+    poll_calls: list[dict] = []
+
+    def fake_poll(force=False, *, dry_run_override=None, force_enabled=False):
+        poll_calls.append({"force": force, "dry_run_override": dry_run_override, "force_enabled": force_enabled})
+        return {"linked": 1, "ignored": 0, "duplicates_removed": 2, "duplicates_flagged": 0}
+
+    monkeypatch.setattr(service, "poll_unrecognized_fixes", fake_poll)
+
+    preview = service.fix_everything(dry_run=True)
+    assert preview["dry_run"] is True
+    assert preview["summary"]["purged_missing"] == 1
+    assert preview["summary"]["ignored_staging"] == 1
+    assert preview["summary"]["linked"] == 1
+    assert preview["summary"]["duplicates_removed"] == 2
+    assert calls == []  # preview makes no Shoko API writes
+    assert any(n["action"] == "would_ignore_staging" for n in preview["notes"])
+
+    applied = service.fix_everything(dry_run=False)
+    assert applied["dry_run"] is False
+    assert applied["summary"]["purged_missing"] == 1
+    assert applied["summary"]["ignored_staging"] == 1
+    assert ("DELETE", "/File/1?removeFiles=false&removeFolder=false", None) in calls
+    assert ("PUT", "/File/2/Ignore?value=true", None) in calls
+    assert applied["report"]["issue_count"] == 0
+    assert store.get_auto_fix_state()["last_report"]["summary"]["purged_missing"] == 1

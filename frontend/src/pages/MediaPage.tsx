@@ -614,23 +614,6 @@ export function MediaPage(): React.ReactElement {
     onError: (err: Error) => pushToast(`Reset failed: ${err.message}`, 'danger'),
   });
 
-  const unrecognizedFixMutation = useMutation({
-    mutationFn: api.mediaUnrecognizedFix,
-    onSuccess: (res) => {
-      pushToast(
-        `Auto-fix: linked ${Number(res?.linked ?? 0)}, ignored ${Number(res?.ignored ?? 0)}, ` +
-          `removed duplicates ${Number(res?.duplicates_removed ?? 0)}`,
-        res?.error ? 'danger' : 'ok',
-      );
-      queryClient.invalidateQueries({ queryKey: ['mediaStatus'] });
-      queryClient.invalidateQueries({ queryKey: ['mediaLogs'] });
-      queryClient.invalidateQueries({ queryKey: ['mediaDuplicates'] });
-      queryClient.invalidateQueries({ queryKey: ['mediaDuplicatesSummary'] });
-      queryClient.invalidateQueries({ queryKey: ['mediaVfsHealth'] });
-    },
-    onError: (err: Error) => pushToast(`Auto-fix failed: ${err.message}`, 'danger'),
-  });
-
   const desktopImportMutation = useMutation({
     mutationFn: api.mediaDesktopImport,
     onSuccess: (res) => {
@@ -1421,8 +1404,9 @@ export function MediaPage(): React.ReactElement {
                   </Badge>
                 )}
                 <span className="muted small">
-                  Last run: linked {Number(autoFixSummary.linked ?? 0)}, ignored{' '}
-                  {Number(autoFixSummary.ignored ?? 0)}, removed duplicates{' '}
+                  Last run: purged {Number(autoFixSummary.purged_missing ?? 0)} stale, ignored{' '}
+                  {Number(autoFixSummary.ignored_staging ?? 0)} staging, linked{' '}
+                  {Number(autoFixSummary.linked ?? 0)}, removed duplicates{' '}
                   {Number(autoFixSummary.duplicates_removed ?? 0)}, flagged{' '}
                   {Number(autoFixSummary.duplicates_flagged ?? 0)}
                 </span>
@@ -1430,11 +1414,10 @@ export function MediaPage(): React.ReactElement {
               <div className="media-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  disabled={unrecognizedFixMutation.isPending}
-                  onClick={() => unrecognizedFixMutation.mutate()}
+                  className="btn btn-primary"
+                  onClick={() => setTab('unrecognized')}
                 >
-                  {unrecognizedFixMutation.isPending ? 'Running…' : 'Run auto-fix now'}
+                  Open Unrecognized tab → Fix everything now
                 </button>
               </div>
             </div>

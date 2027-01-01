@@ -79,8 +79,8 @@
   <text class="small" x="365" y="308">No</text>
 
   <rect class="done" x="430" y="360" width="250" height="58"/>
-  <text class="label" x="555" y="384" text-anchor="middle">Clean — optionally press</text>
-  <text class="label" x="555" y="404" text-anchor="middle">Run auto-fix now</text>
+  <text class="label" x="555" y="384" text-anchor="middle">Clean — or press</text>
+  <text class="label" x="555" y="404" text-anchor="middle">Fix everything now</text>
 
   <text class="small" x="24" y="470">Notes: staging files are safe to ignore. Purge only removes rows whose file is gone from disk.</text>
   <text class="small" x="24" y="492">Link to episode is only for real library files that need a manual Shoko match.</text>

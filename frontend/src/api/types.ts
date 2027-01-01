@@ -357,6 +357,46 @@ export interface MediaAutoFixStatus {
   ignore_extras: boolean;
   last_run?: number | null;
   last_summary?: Record<string, unknown>;
+  last_report?: MediaFixEverythingReport | null;
+}
+
+export interface MediaFixEverythingNote {
+  ts?: number;
+  level?: string;
+  action?: string;
+  target?: string;
+  message?: string;
+  detail?: unknown;
+}
+
+export interface MediaFixEverythingSummary {
+  enabled?: boolean;
+  dry_run?: boolean;
+  purged_missing?: number;
+  ignored_staging?: number;
+  ignored_extras?: number;
+  ignored?: number;
+  linked?: number;
+  duplicates_removed?: number;
+  duplicates_flagged?: number;
+  purge_errors?: number;
+  staging_ignore_errors?: number;
+  [key: string]: unknown;
+}
+
+export interface MediaFixEverythingReport {
+  run_at?: string;
+  dry_run?: boolean;
+  summary?: MediaFixEverythingSummary;
+  notes?: MediaFixEverythingNote[];
+  issue_count?: number;
+}
+
+export interface MediaFixEverythingResponse {
+  dry_run: boolean;
+  summary: MediaFixEverythingSummary;
+  notes: MediaFixEverythingNote[];
+  report?: MediaFixEverythingReport;
 }
 
 export interface MediaAutoApproveStatus {
